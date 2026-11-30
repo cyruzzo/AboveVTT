@@ -6628,7 +6628,10 @@ function bucketFill(ctx, mouseX, mouseY, fogStyle = 'rgba(0,0,0,0)', fogType = 0
 	const scaleFactor = window.CURRENT_SCENE_DATA.scale_factor ?? 1;
 	const scaledMouseX = mouseX * scaleFactor;
 	const scaledMouseY = mouseY * scaleFactor;
-
+	const colorValues = fogStyle
+				.replace(/\s+/g, '')
+				.match(/^rgba?\((\d{1,3}\.?\d*),(\d{1,3}\.?\d*),(\d{1,3}\.?\d*)(?:,([01]?\.?\d*))?\)$/i);
+	const isBlack = colorValues && parseInt(colorValues[1]) === 0 && parseInt(colorValues[2]) === 0 && parseInt(colorValues[3]) === 0;
 	if (distance1 != 0) {
 		drawCircle(bucketFillCtx, scaledMouseX, scaledMouseY, distance1 * scaleFactor, fogStyle, true, 0);
 	}
@@ -6675,8 +6678,10 @@ function bucketFill(ctx, mouseX, mouseY, fogStyle = 'rgba(0,0,0,0)', fogType = 0
 			scaleChecked: window.CURRENT_SCENE_DATA.scale_factor
 		}
 	}
-
-	ctx.globalCompositeOperation = 'source-over';
+	if(isBlack)
+		ctx.globalCompositeOperation = 'hard-light';
+	else
+		ctx.globalCompositeOperation = 'lighten';
 	ctx.drawImage(window.offScreenCombine, 0, 0);
 	ctx.restore();
 
