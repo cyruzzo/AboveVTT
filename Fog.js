@@ -5304,12 +5304,7 @@ function drawing_mouseup(e) {
 					if(window.DRAWINGS[j][1] == ("wall") && window.DRAWINGS[j][0] == ("line") && window.DRAWINGS[j][3] == walls[i][3] && window.DRAWINGS[j][4] == walls[i][4] && window.DRAWINGS[j][5] == walls[i][5] && window.DRAWINGS[j][6] == walls[i][6]){
 						
 						let doorButton = $(`.door-button[data-x1='${window.DRAWINGS[j][3]}'][data-y1='${window.DRAWINGS[j][4]}'][data-x2='${window.DRAWINGS[j][5]}'][data-y2='${window.DRAWINGS[j][6]}']`);
-
-						let wallId = doorButton.attr('data-id');
-					
-						if(window.TOKEN_OBJECTS[wallId]){						
-							window.TOKEN_OBJECTS[wallId].delete(true)				
-						}	
+				
 						if(doorButton){
 							doorButton.remove();
 						}		
@@ -5328,9 +5323,15 @@ function drawing_mouseup(e) {
 						} else if(window.DRAWFUNCTION == 'wall-type-convert'){
 							redoArray.push([...window.DRAWINGS[j]]);
 							window.DRAWINGS[j][2] = window.DRAWCOLOR;
-							undoArray.push([...window.DRAWINGS[j]]);
+							undoArray.push([...window.DRAWINGS[j]]); 
 							break;
-						}
+						} 
+
+						let wallId = doorButton.attr('data-id');						
+						if(window.TOKEN_OBJECTS[wallId]){						
+							window.TOKEN_OBJECTS[wallId].delete(true)				
+						}	
+						
 						wallColor = window.DRAWINGS[j][2];
 						wallWidth = window.DRAWINGS[j][7];
 						wallHidden = window.DRAWINGS[j][9];
