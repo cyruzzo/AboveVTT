@@ -3316,8 +3316,9 @@ class Token {
 						if (get_avtt_setting_value("allowTokenMeasurement")){
 							WaypointManager.fadeoutMeasuring(window.PLAYER_ID)
 						}	
-													
-						draw_selected_token_bounding_box();
+						if(self.isAoe()){
+							do_draw_selected_token_bounding_box();
+						}							
 						
 						pauseCursorEventListener = false;
 						clearTimeout(window.dragStopTimer);
@@ -3660,26 +3661,27 @@ class Token {
 
 				tok.on('click.selectToken', classToClick, function() {
 					let parentToken = $(this).closest('.token[data-id]');
+					
 					if (parentToken.hasClass("pause_click")) {
 						return;
 					}
 
 					let tokID = parentToken.attr('data-id');
 					let groupID = parentToken.attr('data-group-id');
-					let thisSelected = !(parentToken.hasClass('tokenselected'));
-					if (shiftHeld == false) {
+					let makeSelected = !(parentToken.hasClass('tokenselected'));
+					if (shiftHeld == false && makeSelected) {
 						deselect_all_tokens(true);
 					}
-					if (thisSelected == true) {
+					if (makeSelected == true) {
 						parentToken.addClass('tokenselected');
 						toggle_player_selectable(window.TOKEN_OBJECTS[tokID], parentToken)
 						$(`:is(#combat_area, #combat_area_carousel) tr[data-target='${tokID}']`).toggleClass('selected-token', getCombatTrackerSettings().ct_selected_token == '1');
-					} else {
+					} else if(shiftHeld == true) {
 						parentToken.removeClass('tokenselected');
 						$(`:is(#combat_area, #combat_area_carousel) tr[data-target='${tokID}']`).toggleClass('selected-token', false);
 					}				
 
-					window.TOKEN_OBJECTS[tokID].selected = thisSelected;
+					window.TOKEN_OBJECTS[tokID].selected = shiftHeld == true ? makeSelected : true;
 
 					if(window.DM){
 				   		$("[id^='light_']").css('visibility', "visible");
