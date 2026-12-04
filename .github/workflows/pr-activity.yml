@@ -1,0 +1,14 @@
+name: PR activity
+on:
+  pull_request:
+    types: [synchronize, opened, reopened, ready_for_review, closed]
+
+# Keep this PR-controlled workflow secret-free and permissionless.
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Signal a pull request event
+        run: echo "Pull request event recorded."
