@@ -63,7 +63,7 @@ jobs:
                 continue;
               }
 
-              if (context.eventName === "push" && pullRequest.base.ref !== "main") {
+              if (pullRequest.base.ref !== "main") {
                 continue;
               }
 

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   add-label-based-on-title:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'cyruzzo/AboveVTT' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -44,6 +44,10 @@ jobs:
               });
 
               if (!pullRequest.merged) {
+                continue;
+              }
+
+              if (pullRequest.base.ref !== "main") {
                 continue;
               }
 

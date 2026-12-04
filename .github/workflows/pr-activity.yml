@@ -1,6 +1,7 @@
 name: PR activity
 on:
   pull_request:
+    branches: [main]
     types: [synchronize, opened, reopened, ready_for_review, closed]
 
 # Keep this PR-controlled workflow secret-free and permissionless.
@@ -8,6 +9,7 @@ permissions: {}
 
 jobs:
   record:
+    if: github.repository == 'cyruzzo/AboveVTT'
     runs-on: ubuntu-latest
     steps:
       - name: Signal a pull request event
