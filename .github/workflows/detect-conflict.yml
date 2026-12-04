@@ -63,7 +63,7 @@ jobs:
                 continue;
               }
 
-              if (context.eventName === "push" && pullRequest.base.ref !== "main") {
+              if (pullRequest.base.ref !== "main") {
                 continue;
               }
 
@@ -101,3 +101,4 @@ jobs:
                   body: "Conflicts have been resolved. A maintainer will review the pull request soon-ish",
                 });
               }
+            }

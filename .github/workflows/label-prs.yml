@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   add-label-based-on-title:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'cyruzzo/AboveVTT' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -47,6 +47,10 @@ jobs:
                 continue;
               }
 
+              if (pullRequest.base.ref !== "main") {
+                continue;
+              }
+
               const lowercaseTitle = pullRequest.title.toLowerCase();
               let label;
               if (lowercaseTitle.startsWith("fix")) {
@@ -69,3 +73,4 @@ jobs:
                   labels: [label],
                 });
               }
+            }
