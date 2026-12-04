@@ -1,55 +1,71 @@
 name: label-prs
-run-name: "Adjusting labels on PR: ${{ github.event.pull_request.title }}"
 on:
-  pull_request_target:
-    types: [closed]
+  workflow_run:
+    workflows: ["PR activity"]
+    types: [completed]
+
+permissions: {}
 
 jobs:
   add-label-based-on-title:
-    if: github.event.pull_request.merged == true
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
     steps:
-      - name: Dump GitHub context
-        env:
-          GITHUB_CONTEXT: ${{ toJson(github) }}
-        run: |
-          echo "$GITHUB_CONTEXT"
-      - name: find labels to remove and/or add
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          find_label() {
-            local lowercase_title=$(echo "$1" | tr "[:upper:]" "[:lower:]") 
-            local label_to_output=''
-            if [[ "${lowercase_title}" == fix* ]]
-            then
-              label_to_output='bug'
-            elif [[ "${lowercase_title}" == feat* ]]
-            then
-              label_to_output='enhancement'
-            elif [[ "${lowercase_title}" == beta* ]]
-            then
-              label_to_output='beta-regression'
-            elif [[ "${lowercase_title}" == internal* ]]
-            then
-              label_to_output='internal'
-            elif [[ "${lowercase_title}" == chore* ]]
-            then
-              label_to_output='chore'
-            fi
-            echo $label_to_output
-          }
+      - name: Label merged PRs based on title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            if (run.repository.full_name !== `${owner}/${repo}`) {
+              throw new Error("The completed workflow run belongs to a different repository.");
+            }
 
-          label_to_add=$(find_label "$PR_TITLE")
-          echo "label_to_add: ${label_to_add}"
-          
-          if [[ ! -z "$label_to_add" ]]
-          then
-            add_url="https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels"
-            echo "add_url=${add_url}"
-            add_body="{\"labels\":[\"${label_to_add}\"]}"
-            echo "add_body=${add_body}"
-            curl --request POST --url "${add_url}" --header "Authorization: Bearer ${GITHUB_TOKEN}" --header 'Content-Type: application/json' -d "${add_body}"
-          fi
+            let pullRequests = run.pull_requests || [];
+            if (pullRequests.length === 0) {
+              const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner,
+                repo,
+                commit_sha: run.head_sha,
+              });
+              pullRequests = data;
+            }
+
+            const pullRequestNumbers = [...new Set(pullRequests.map((pullRequest) => pullRequest.number))];
+
+            for (const pull_number of pullRequestNumbers) {
+              const { data: pullRequest } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number,
+              });
+
+              if (!pullRequest.merged) {
+                continue;
+              }
+
+              const lowercaseTitle = pullRequest.title.toLowerCase();
+              let label;
+              if (lowercaseTitle.startsWith("fix")) {
+                label = "bug";
+              } else if (lowercaseTitle.startsWith("feat")) {
+                label = "enhancement";
+              } else if (lowercaseTitle.startsWith("beta")) {
+                label = "beta-regression";
+              } else if (lowercaseTitle.startsWith("internal")) {
+                label = "internal";
+              } else if (lowercaseTitle.startsWith("chore")) {
+                label = "chore";
+              }
+
+              if (label) {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  labels: [label],
+                });
+              }

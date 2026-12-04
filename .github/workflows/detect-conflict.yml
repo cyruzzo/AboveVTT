@@ -1,27 +1,103 @@
 name: "Maintenance"
 on:
-  # So that PRs touching the same files as the push are updated
   push:
     branches:
       - 'main'
-  # So that the `dirtyLabel` is removed if conflicts are resolve
-  # We recommend `pull_request_target` so that github secrets are available.
-  # In `pull_request` we wouldn't be able to change labels of fork PRs
-  pull_request_target:
-    types: [synchronize, opened, reopened, ready_for_review]
+  workflow_run:
+    workflows: ["PR activity"]
+    types: [completed]
+
+permissions: {}
 
 jobs:
   main:
-    if: github.repository == 'cyruzzo/AboveVTT' && (github.event_name == 'push' || (github.event.pull_request.state == 'open' && github.event.pull_request.draft == false))
+    if: github.repository == 'cyruzzo/AboveVTT' && (github.event_name == 'push' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
     steps:
-      - name: check if prs are dirty
-        uses: eps1lon/actions-label-merge-conflict@v3
-        timeout-minutes: 1 
-        continue-on-error: true 
+      - name: Check if PRs are conflicting
+        uses: actions/github-script@v7
         with:
-          dirtyLabel: "Conflicting"
-          repoToken: "${{ secrets.GITHUB_TOKEN }}"
-          retryMax: '0'
-          commentOnDirty: "This pull request has conflicts, please resolve those before we can evaluate the pull request."
-          commentOnClean: "Conflicts have been resolved. A maintainer will review the pull request soon-ish"
+          script: |
+            const { owner, repo } = context.repo;
+            const labelName = "Conflicting";
+            let pullRequests = [];
+
+            if (context.eventName === "push") {
+              pullRequests = await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: "open",
+                base: "main",
+                per_page: 100,
+              });
+            } else {
+              const run = context.payload.workflow_run;
+              if (run.repository.full_name !== `${owner}/${repo}`) {
+                throw new Error("The completed workflow run belongs to a different repository.");
+              }
+
+              pullRequests = run.pull_requests || [];
+              if (pullRequests.length === 0) {
+                const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  owner,
+                  repo,
+                  commit_sha: run.head_sha,
+                });
+                pullRequests = data;
+              }
+            }
+
+            const pullRequestNumbers = [...new Set(pullRequests.map((pullRequest) => pullRequest.number))];
+
+            for (const pull_number of pullRequestNumbers) {
+              const { data: pullRequest } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number,
+              });
+
+              if (pullRequest.state !== "open" || pullRequest.draft) {
+                continue;
+              }
+
+              if (context.eventName === "push" && pullRequest.base.ref !== "main") {
+                continue;
+              }
+
+              if (pullRequest.mergeable === null) {
+                core.info(`Mergeability is still being calculated for PR #${pull_number}; skipping this run.`);
+                continue;
+              }
+
+              const hasLabel = pullRequest.labels.some((label) => label.name === labelName);
+
+              if (pullRequest.mergeable === false && !hasLabel) {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  labels: [labelName],
+                });
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: "This pull request has conflicts, please resolve those before we can evaluate the pull request.",
+                });
+              } else if (pullRequest.mergeable === true && hasLabel) {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  name: labelName,
+                });
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body: "Conflicts have been resolved. A maintainer will review the pull request soon-ish",
+                });
+              }
