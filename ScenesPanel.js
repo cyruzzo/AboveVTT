@@ -3903,7 +3903,10 @@ function build_tutorial_import_list_item(scene, logo, allowMagnific = true) {
 		}
 		if(importData.notes != undefined){
 			for(let id in importData.notes){
-				window.JOURNAL.notes[id] = {...importData.notes[id]};
+				if(id == 'sceneNote')
+					window.JOURNAL.notes[importData.id] = {...importData.notes[id]};
+				else
+					window.JOURNAL.notes[id] = {...importData.notes[id]};
 			}
 			window.JOURNAL.persist();
 			delete importData.notes;
