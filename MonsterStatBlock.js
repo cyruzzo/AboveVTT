@@ -2098,7 +2098,9 @@ const fetch_tooltip_immediate = async (dataTooltipHref, name, callback, callback
       const homebrewTooltip = async function(){
         if(typeof dataTooltipHref[1] === 'string'){
           const parts = dataTooltipHref[1].split("/");
-          const id = dataTooltipHref[1].match(/#.*$/gi) ? parts[parts.length-1] : parseInt(parts[parts.length-1]);
+          const id = dataTooltipHref[1].match(/#.*$/gi) || isNaN(parseInt(parts[parts.length-1]))                         
+                        ? parts[parts.length-1] 
+                        : parseInt(parts[parts.length-1]);
           const type = parts[parts.length-2];
 
           const typeAndId = `${type}/${id}`;
@@ -2454,7 +2456,10 @@ function add_stat_block_hover(statBlockContainer, tokenId) {
             }
             else if(dataTooltipHref[1] != undefined){              
               const parts = dataTooltipHref[1].split("/");
-              const id = dataTooltipHref[1].match(/#.*$/gi) ? parts[parts.length-1] : parseInt(parts[parts.length-1]);
+              const id = dataTooltipHref[1].match(/#.*$/gi) || isNaN(parseInt(parts[parts.length-1]))                         
+                            ? parts[parts.length-1] 
+                            : parseInt(parts[parts.length-1]);
+              
               const type = parts[parts.length-2];
 
               const typeAndId = `${type}/${id}`;

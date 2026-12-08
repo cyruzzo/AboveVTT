@@ -4955,13 +4955,13 @@ const buffsDebuffs = {
   },
   "Hunter's Mark": {
     "multiOptions": {
-	  "+6": {
+	  "+d6": {
         "tohit": "0",
         "dmg": "+d6",
         "save": "0",
         "check": "0"
 	  },
-	  "+10": {
+	  "+d10": {
         "tohit": "0",
         "dmg": "+d10",
         "save": "0",
