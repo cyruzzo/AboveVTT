@@ -5021,7 +5021,7 @@ audio::-webkit-media-controls-time-remaining-display{
 }
 
 .note .note-pin{
-    background: url(https://drive.google.com/thumbnail?id=1excaNtaLfn_Hj5EHuH-h8iimpzC36i0M);
+    background: var(--pin-image);
     position: absolute;
     display: block;
     width: 40px;
