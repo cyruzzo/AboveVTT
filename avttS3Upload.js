@@ -242,6 +242,7 @@ async function avttFetchWithRetry(input, init = {}, options = {}) {
     retryStatuses = AVTT_DEFAULT_RETRYABLE_STATUSES,
     jitter = 0.25,
     treatNetworkErrorsAsRetryable = true,
+    authenticated = false,
   } = options;
   const signal = init?.signal;
   let attempt = 0;
@@ -253,7 +254,9 @@ async function avttFetchWithRetry(input, init = {}, options = {}) {
       throw new DOMException(signal.reason || "Aborted", "AbortError");
     }
     try {
-      const response = await fetch(input, init);
+      const response = authenticated
+        ? await avttAuthenticatedFetch(input, init)
+        : await fetch(input, init);
       const shouldRetryStatus =
         retryStatuses &&
         (typeof retryStatuses.has === "function"
@@ -2985,7 +2988,6 @@ async function avttSendMoveChunk(
   };
 
   const requestBody = {
-    user: window.PATREON_ID,
     items,
     operation,
   };
@@ -3008,6 +3010,7 @@ async function avttSendMoveChunk(
         baseDelay: 700,
         maxDelay: 8000,
         jitter: 0.45,
+        authenticated: true,
       });
     } catch (error) {
       if (items.length > 1 && depth < maxDepth) {
@@ -3603,16 +3606,21 @@ async function avttPromptRename(path, isFolder) {
   }
   const normalizedPath = isFolder ? path.replace(/\/$/, "") : path;
   const baseName = normalizedPath.split("/").pop() || "";
+  const extensionIndex = isFolder ? -1 : baseName.lastIndexOf(".");
+  const fileExtension = extensionIndex > 0 ? baseName.slice(extensionIndex) : "";
+  const renameBaseName = fileExtension
+    ? baseName.slice(0, extensionIndex)
+    : baseName;
   const parentPath = (() => {
     const idx = normalizedPath.lastIndexOf("/");
     return idx >= 0 ? `${normalizedPath.slice(0, idx + 1)}` : "";
   })();
-  let lastSuggestedName = baseName;
+  let lastSuggestedName = renameBaseName;
 
   while (true) {
     const promptValue = await avttPromptTextDialog({
       title: isFolder ? "Rename Folder" : "Rename File",
-      message: `Enter a new name for "${baseName}".`,
+      message: `Enter a new name for "${renameBaseName}".`,
       defaultValue: lastSuggestedName,
       confirmLabel: "Rename",
     });
@@ -3620,7 +3628,7 @@ async function avttPromptRename(path, isFolder) {
       return false;
     }
     const trimmedName = String(promptValue).trim();
-    if (!trimmedName || trimmedName === baseName) {
+    if (!trimmedName || trimmedName === renameBaseName) {
       return false;
     }
     if (/[\\/]/.test(trimmedName)) {
@@ -3628,7 +3636,7 @@ async function avttPromptRename(path, isFolder) {
       lastSuggestedName = trimmedName;
       continue;
     }
-    const newKey = `${parentPath}${trimmedName}${isFolder ? "/" : ""}`;
+    const newKey = `${parentPath}${trimmedName}${fileExtension}${isFolder ? "/" : ""}`;
     if (newKey === path) {
       return false;
     }
@@ -4680,11 +4688,17 @@ const PatreonAuth = (() => {
   return {
     ensureMembership,
     logout,
+    getAccessToken: () => ensureAccessToken(defaultConfig),
     defaultConfig,
   };
 })();
 
-
+async function avttAuthenticatedFetch(input, init = {}) {
+  const tokens = await PatreonAuth.getAccessToken();
+  const headers = new Headers(init.headers || {});
+  headers.set("Authorization", `Bearer ${tokens.accessToken}`);
+  return fetch(input, { ...init, headers });
+}
 
 let avttActiveSearchAbortController = null;
 
@@ -5871,8 +5885,8 @@ async function launchFilePicker(selectFunction = false, fileTypes = [], secondar
       return;
     }
     try {
-      await fetch(
-        `${AVTT_S3}?folderName=${encodeURIComponent(`${currentFolder}${folderName}`)}&user=${window.PATREON_ID}`,
+      await avttAuthenticatedFetch(
+        `${AVTT_S3}?folderName=${encodeURIComponent(`${currentFolder}${folderName}`)}`,
       );
       const newFolderPath = `${currentFolder}${folderName}/`;
       avttUpsertCacheEntry(newFolderPath, 0);
@@ -6395,7 +6409,7 @@ async function avttProcessUploadQueue() {
         try {
           if (isProxyUpload) {
             const proxyResponse = await avttFetchWithRetry(
-              `${AVTT_S3}?action=proxyDownload&user=${window.PATREON_ID}`,
+              `${AVTT_S3}?action=proxyDownload`,
               {
                 method: "POST",
                 headers: {
@@ -6412,6 +6426,7 @@ async function avttProcessUploadQueue() {
                 baseDelay: 400,
                 maxDelay: 5000,
                 retryStatuses: AVTT_UPLOAD_RETRYABLE_STATUSES,
+                authenticated: true,
               },
             );
             let proxyPayload = null;
@@ -6443,13 +6458,14 @@ async function avttProcessUploadQueue() {
             }
           } else {
             const presignResponse = await avttFetchWithRetry(
-              `${AVTT_S3}?filename=${encodeURIComponent(targetKey)}&user=${window.PATREON_ID}&upload=true`,
+              `${AVTT_S3}?filename=${encodeURIComponent(targetKey)}&upload=true`,
               { signal: avttUploadSignal },
               {
                 retries: 5,
                 baseDelay: 300,
                 maxDelay: 4000,
                 retryStatuses: AVTT_DEFAULT_RETRYABLE_STATUSES,
+                authenticated: true,
               },
             );
             if (!presignResponse.ok) {
@@ -7424,7 +7440,7 @@ function refreshFiles(
 
 async function sendUsageUpdate(payload) {
   try {
-    const response = await fetch(`${AVTT_S3}?action=usage&user=${window.PATREON_ID}`,
+    const response = await avttAuthenticatedFetch(`${AVTT_S3}?action=usage`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -7501,8 +7517,8 @@ async function avttDeleteThumbnailKeys(entries, options = {}) {
       totalSize: chunkTotalSize,
       objectCount: chunkEntries.length,
     };
-    const response = await fetch(
-      `${AVTT_S3}?user=${window.PATREON_ID}&deleteFiles=true`,
+    const response = await avttAuthenticatedFetch(
+      `${AVTT_S3}?deleteFiles=true`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -7783,8 +7799,8 @@ async function deleteFilesFromS3Folder(selections, fileTypes) {
       for (let attempt = 1; attempt <= MAX_DELETE_ATTEMPTS; attempt += 1) {
         ensureNotAborted();
         try {
-          const response = await fetch(
-            `${AVTT_S3}?user=${window.PATREON_ID}&deleteFiles=true`,
+          const response = await avttAuthenticatedFetch(
+            `${AVTT_S3}?deleteFiles=true`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -8330,7 +8346,6 @@ async function getFolderListingFromS3(folderPath, options = {}) {
       throw new DOMException(signal.reason || "Aborted", "AbortError");
     }
     const requestUrl = new URL(AVTT_S3);
-    requestUrl.searchParams.set("user", window.PATREON_ID);
     requestUrl.searchParams.set("filename", normalizedPath);
     requestUrl.searchParams.set("list", "true");
     if (continuationToken) {
@@ -8345,6 +8360,7 @@ async function getFolderListingFromS3(folderPath, options = {}) {
         baseDelay: 300,
         maxDelay: 4000,
         retryStatuses: AVTT_DEFAULT_RETRYABLE_STATUSES,
+        authenticated: true,
       },
     );
     if (!response.ok) {
@@ -8476,7 +8492,7 @@ async function getUserUploadedFileSize(forceFullCheck = false, options = {}) {
     avttPrimeListingCachesFromFullListing(filteredFolderContents);
     avttUsageCache.objectCount = objectCount;
     try {
-      await fetch(`${AVTT_S3}?action=usage&user=${window.PATREON_ID}`, {
+      await avttAuthenticatedFetch(`${AVTT_S3}?action=usage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ totalBytes: userSize, objectCount }),
@@ -8495,8 +8511,8 @@ async function getUserUploadedFileSize(forceFullCheck = false, options = {}) {
       return await fallBack();
     }
     try {
-      const response = await fetch(
-        `${AVTT_S3}?action=usage&user=${window.PATREON_ID}`,
+      const response = await avttAuthenticatedFetch(
+        `${AVTT_S3}?action=usage`,
         { signal },
       );
       const json = await response.json();
@@ -8629,7 +8645,6 @@ async function avttExecuteGetAllUserFilesRequest(options, signal) {
   const { batchSize, searchTerm } = options || {};
   const aggregated = [];
   const baseParams = new URLSearchParams({
-    user: window.PATREON_ID,
     filename: "",
     list: "true",
     includeSubDirFiles: "true",
@@ -8656,7 +8671,7 @@ async function avttExecuteGetAllUserFilesRequest(options, signal) {
       params.set("continuationToken", continuationToken);
     }
 
-    const response = await fetch(`${AVTT_S3}?${params.toString()}`, { signal });
+    const response = await avttAuthenticatedFetch(`${AVTT_S3}?${params.toString()}`, { signal });
     const json = await response.json();
     const folderContents = Array.isArray(json.folderContents)
       ? json.folderContents
