@@ -341,7 +341,6 @@ function init_combat_tracker(){
 				window.TOKEN_OBJECTS[newTarget].options.round = window.ROUND_NUMBER;
 				adjust_reaction_condition(window.TOKEN_OBJECTS[newTarget]);
 				window.TOKEN_OBJECTS[newTarget].place_sync_persist();
-				let combatSettingData = getCombatTrackerSettings();
 				highlight_scroll_next(newTarget);
 			}
 
@@ -490,8 +489,9 @@ function highlight_scroll_next(currentTarget){
 		return;
 
 	let group = false;
-	if(window.TOKEN_OBJECTS[currentTarget].options.combatGroupToken){
-		group = Object.values(window.TOKEN_OBJECTS).find(d=> d.options.combatGroup == window.TOKEN_OBJECTS[currentTarget].options.combatGroup && !d.options.combatGroupToken);
+	const groupTarget = window.TOKEN_OBJECTS[currentTarget].options.combatGroupToken;
+	if(groupTarget){	
+		group = Object.values(window.TOKEN_OBJECTS).find(d=> d.options.combatGroup == groupTarget && !d.options.combatGroupToken);
 	}
 	const targetToken = group ? window.TOKEN_OBJECTS[group.options.id] : window.TOKEN_OBJECTS[currentTarget];
 	const tokenId = targetToken.options.id;
