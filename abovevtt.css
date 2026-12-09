@@ -5021,7 +5021,7 @@ audio::-webkit-media-controls-time-remaining-display{
 }
 
 .note .note-pin{
-    background: url(https://drive.google.com/thumbnail?id=1excaNtaLfn_Hj5EHuH-h8iimpzC36i0M);
+    background: var(--pin-image);
     position: absolute;
     display: block;
     width: 40px;
@@ -11589,13 +11589,27 @@ button.resistanceButton.qrm_buttons_bar span {
 }
 #qrm_dialog button.resistanceButton{
     outline:none; 
-    margin-right:20px;
+    margin-right:0px;
 }
 #qrm_dialog button.resistanceButton.enabled {
     color:#00c400;
     box-shadow: inset 1px 1px 3px 0px #196a00, inset -1px -1px 3px 0px #82ff5b;
     transition: none;
 }
+button.vulnerabilityButton.qrm_buttons_bar span {
+    font-size: 16px;
+    text-align:center;
+}
+#qrm_dialog button.vulnerabilityButton{
+    outline:none; 
+    margin-right:20px;
+}
+#qrm_dialog button.vulnerabilityButton.enabled {
+    color:#c40000;
+    box-shadow: inset 1px 1px 3px 0px #6a0000, inset -1px -1px 3px 0px #ff5b5b;
+    transition: none;
+}
+
 #qrm-block-send-to-game-log {
     width: 22px;
     height: 22px;

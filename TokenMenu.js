@@ -5806,6 +5806,7 @@ function add_to_quick_roll_menu(token, autoRollAfterAoe = false) {
 	}
 
 	const qrm_resistance_button = $(`<button title="resistance" class='resistanceButton qrm_buttons_bar' style="display:inline-flex;"><span class="material-symbols-outlined">person_shield</span></button>`);
+	const qrm_vulnerability_button = $(`<button title="vulnerability" class='vulnerabilityButton qrm_buttons_bar' style="display:inline-flex;"><span class="material-symbols-outlined">swords</span></button>`);
 
 
 	qrm_entry_buttons = $("<td style='height:100%; text-align: right; width:100%; top: 1px; position: relative; white-space:nowrap; display:flex'>");
@@ -5814,8 +5815,13 @@ function add_to_quick_roll_menu(token, autoRollAfterAoe = false) {
 		qrm_resistance_button.toggleClass('enabled');
 		qrm_update_popout();
 	});
-	qrm_entry_buttons.append(qrm_resistance_button);
+	
 
+	qrm_vulnerability_button.off('click.vulnerability').on('click.vulnerability', function(){
+		qrm_vulnerability_button.toggleClass('enabled');
+		qrm_update_popout();
+	});
+	qrm_entry_buttons.append(qrm_resistance_button, qrm_vulnerability_button);
 	find=$('<button class="qrm_buttons_bar" title="Find Token" style="display:inline-flex;"><svg class="findSVG" xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#000000"><path d="M0 0h24v24H0z" fill="none"/><path d="M12 11c1.33 0 4 .67 4 2v.16c-.97 1.12-2.4 1.84-4 1.84s-3.03-.72-4-1.84V13c0-1.33 2.67-2 4-2zm0-1c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6 .2C18 6.57 15.35 4 12 4s-6 2.57-6 6.2c0 2.34 1.95 5.44 6 9.14 4.05-3.7 6-6.8 6-9.14zM12 2c4.2 0 8 3.22 8 8.2 0 3.32-2.67 7.25-8 11.8-5.33-4.55-8-8.48-8-11.8C4 5.22 7.8 2 12 2z"/></svg></button>');
 	//find.tooltip({show: { duration: 1000 }})
 	find.click(function(){
@@ -6154,6 +6160,9 @@ function qrm_apply_hp_adjustment(healing=false){
 			}	
 			if($(this).find('button.resistanceButton.enabled').length>0 && damage>0){
 				damage = Math.max(Math.floor(damage/2), 1);
+			}
+			if($(this).find('button.vulnerabilityButton.enabled').length>0 && damage>0){
+				damage = Math.max(Math.floor(damage*2), 1);
 			}
 		}
 	
