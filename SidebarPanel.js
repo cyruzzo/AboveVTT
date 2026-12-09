@@ -3763,7 +3763,7 @@ async function setup_tooltip_flyout(flyout, tooltipHtmlString, classes = [], eve
   window.JOURNAL.add_input_event_listeners(tooltipHtml, options.id, options.token?.options?.id);
   if(options.id != undefined || options.token != undefined)
     tooltipHtml.find('.add-input').each(function(){window.JOURNAL.addTrackedInputs($(this), {noteId: options.id, token: options.token})})
-  flyout.find("a").attr("target", "_blank");
+  tooltipHtml.find("a").attr("target", "_blank");
   flyout.off('click').on('click', '.tooltip-hover[href*="https://www.dndbeyond.com/sources/dnd/"], .int_source_link ', function (event) {
     event.preventDefault();
     render_source_chapter_in_iframe(event.target.href);
