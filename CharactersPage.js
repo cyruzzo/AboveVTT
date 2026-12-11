@@ -987,7 +987,7 @@ function observe_character_sheet_changes(documentToObserve) {
       snippets.find('td').each(function(){
         const curr = $(this);
         let text = curr.text();
-        text = text.replace("–", "-");
+        text = text.replace(/[\p{Dash}\u00AD\u2212]/gu, "-");
         curr.text(text);
       })
       snippets.each(function(){
@@ -1728,7 +1728,9 @@ function observe_character_sheet_changes(documentToObserve) {
                 opacity: 0.6;
                 cursor: not-allowed;
               }
-
+              .stat-block{
+                  --theme-contrast: #000;
+              }
               /* Pins sit directly under the handle. The open menu is absolutely positioned, so it
                 overlays them rather than pushing them down. */
               .avtt-statblock-buffs .avttBuffSheetPins {
