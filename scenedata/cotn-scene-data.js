@@ -1,4 +1,4 @@
-export const get_cotn_scene_data =  {  
+export const get_scene_data_cotn =  {  
 	"dnd/cotn/a-fateful-competition/Map12EmeraldGrotto": {
 		"dm_map_usable": "1",
 		"gridOver": 0,

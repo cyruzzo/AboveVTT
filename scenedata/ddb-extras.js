@@ -21,8 +21,9 @@ import { get_scene_data_hotb } from './hotb-scene-data.js';
 import { get_scene_data_tftyp } from './tftyp-scene-data.js';
 import { get_scene_data_misc } from './misc-scene-data.js';
 import { get_scene_data_skt } from './skt-scene-data.js';
-import { get_cotn_scene_data } from './cotn-scene-data.js';
-import { get_tcmp2_scene_data } from './tcmp2-scene-data.js';
+import { get_scene_data_cotn } from './cotn-scene-data.js';
+import { get_scene_data_tcmp2 } from './tcmp2-scene-data.js';
+import { get_scene_data_aud } from './aud-scene-data.js';
 
 //TO DO: Split this out so it only loads whats needed based on current chapter loading 
 const get_ddb_extras = {
@@ -49,8 +50,9 @@ const get_ddb_extras = {
         ...get_scene_data_wel,
         ...get_scene_data_hotb,
         ...get_scene_data_tftyp,
-        ...get_cotn_scene_data,
-        ...get_tcmp2_scene_data
+        ...get_scene_data_cotn,
+        ...get_scene_data_tcmp2,
+        ...get_scene_data_aud
     }
 
 
