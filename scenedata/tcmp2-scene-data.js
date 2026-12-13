@@ -1,4 +1,4 @@
-export const get_tcmp2_scene_data = {
+export const get_scene_data_tcmp2 = {
 	"dnd/tcmp2/the-roving-rookery/Map1302walkingdovecote": {
 		"weatherIntensity": "120",
 		"vpps": 114,
