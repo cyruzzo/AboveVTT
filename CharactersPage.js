@@ -670,7 +670,7 @@ function inject_dice_roll(element, clear=true) {
   }
   const allRollButtons = element.find(".integrated-dice__container, .ddb-note-roll");
 
-  allRollButtons.off('pointerdown.avttRoll touchstart.avttRoll').on('pointerdown.avttRoll touchstart.avttRoll', function(clickEvent) {
+  bindTouchAwareRollHandler(allRollButtons, 'avttRoll', function(clickEvent) {
     if (clickEvent.button === 2) return;
     clickEvent.preventDefault();
     clickEvent.stopPropagation();
@@ -1059,7 +1059,7 @@ function observe_character_sheet_changes(documentToObserve) {
       }
       manualSetRollbuttons.each(function(){
         const button = $(`<button class='avtt-roll-button'></button>`)
-        button.off('pointerdown.click touchstart.click').on('pointerdown.click touchstart.click', clickHandler);
+        bindTouchAwareRollHandler(button, 'click', clickHandler);
         button.on("contextmenu", rightClickHandler);
         $(this).wrap(button);
       })
@@ -1096,7 +1096,7 @@ function observe_character_sheet_changes(documentToObserve) {
         $(this).toggleClass('disadvantageHover', false)
       })
       
-      spells.off('pointerdown.multiroll touchstart.multiroll').on('pointerdown.multiroll touchstart.multiroll', function(e) {
+      bindTouchAwareRollHandler(spells, 'multiroll', function(e) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1369,7 +1369,7 @@ function observe_character_sheet_changes(documentToObserve) {
         $(this).toggleClass('advantageHover', false)
         $(this).toggleClass('disadvantageHover', false)
       })
-      attackIcons.off('pointerdown.multiroll touchstart.multiroll').on('pointerdown.multiroll touchstart.multiroll', function(e) {
+      bindTouchAwareRollHandler(attackIcons, 'multiroll', function(e) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();

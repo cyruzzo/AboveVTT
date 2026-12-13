@@ -17,6 +17,57 @@ const CUSTOM_CONDITIONS = ["Concentration(Reminder)", 'Reaction Used',"Flying", 
 							"Bloodied", "Advantage", "Disadvantage", "Bardic Inspiration", "Hasted",
 							"#1A6AFF", "#FF7433", "#FF4D4D", "#FFD433", "#884DFF", "#86FF66", "#33ffe3", "#c333ff", "#1e0066", "#656565"];
 
+/**This is used to prevent double rolls from mobile/touch devices anywhere we assign pointerdown events to trigger a roll */
+function bindTouchAwareRollHandler(elements, eventNamespace, handler) {
+  const $elements = $(elements);
+  const pointerDownEvent = `pointerdown.${eventNamespace}`;
+  const touchStartEvent = `touchstart.${eventNamespace}`;
+
+  $elements.off(`${pointerDownEvent} ${touchStartEvent}`).on(pointerDownEvent, function(e) {
+    const pointerEvent = e.originalEvent || e;
+    if (pointerEvent.pointerType !== 'touch') {
+      handler.call(this, e);
+      return;
+    }
+
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    const target = this;
+    const ownerDocument = target.ownerDocument;
+    const pointerId = pointerEvent.pointerId;
+    let longPressTriggered = false;
+    const longPressTimer = setTimeout(() => {
+      longPressTriggered = true;
+    }, 500);
+
+    const cleanup = () => {
+      clearTimeout(longPressTimer);
+      ownerDocument.removeEventListener('pointerup', finishTouch, true);
+      ownerDocument.removeEventListener('pointercancel', finishTouch, true);
+      ownerDocument.removeEventListener('contextmenu', markLongPress, true);
+    };
+    const markLongPress = event => {
+      if (target.contains(event.target) || event.target?.contains?.(target)) {
+        longPressTriggered = true;
+      }
+    };
+    const finishTouch = event => {
+      if (event.pointerId !== pointerId) return;
+      cleanup();
+      if (event.type === 'pointerup' && !longPressTriggered) {
+        event.preventDefault();
+        e.currentTarget = target;
+        handler.call(target, e);
+      }
+    };
+
+    ownerDocument.addEventListener('pointerup', finishTouch, true);
+    ownerDocument.addEventListener('pointercancel', finishTouch, true);
+    ownerDocument.addEventListener('contextmenu', markLongPress, true);
+  });
+}
+
 $(function() {
   
   /*Sets up these jquery events as passive so we don't get spam in the console about it from warnings */
@@ -1807,7 +1858,7 @@ function add_journal_roll_buttons(target, tokenId=undefined, specificImage=undef
   // terminate the clones reference, overkill but rather be safe when it comes to memory
   currentElement = null;
   const avttRollButtons = $currTarget.find(".avtt-roll-button");
-  avttRollButtons.off('pointerdown.click touchstart.click').on('pointerdown.click touchstart.click', clickHandler);
+  bindTouchAwareRollHandler(avttRollButtons, 'click', clickHandler);
   avttRollButtons.off('contextmenu').on('contextmenu', rightClickHandler);
   avttRollButtons.off('click.prevent').on('click.prevent', function(e){
     e.preventDefault();
@@ -1815,7 +1866,7 @@ function add_journal_roll_buttons(target, tokenId=undefined, specificImage=undef
   });
 
   const avttRollFormulaButtons = $currTarget.find(".avtt-roll-formula-button");
-  avttRollFormulaButtons.off('pointerdown.avttRoll touchstart.avttRoll').on('pointerdown.avttRoll touchstart.avttRoll', function(clickEvent) {
+  bindTouchAwareRollHandler(avttRollFormulaButtons, 'avttRoll', function(clickEvent) {
     if (clickEvent.button === 2) return;
     clickEvent.preventDefault();
     clickEvent.stopPropagation();
@@ -1851,7 +1902,7 @@ function add_journal_roll_buttons(target, tokenId=undefined, specificImage=undef
   const snippetContainer = $currTarget.closest('.ct-feature-snippet, [class*="styles_snippet"]')
   if(is_characters_page() && snippetContainer.length > 0 && (snippetContainer.find('.avtt-roll-formula-button').length > 0 || snippetContainer.find('.avtt-roll-button').length > 0)){
     const snippetTitle = snippetContainer.find('>.ct-feature-snippet__heading, >[class*="styles_heading"]');
-    snippetTitle.off("pointerdown.roll touchstart.roll").on("pointerdown.roll touchstart.roll", function (e) {
+    bindTouchAwareRollHandler(snippetTitle, 'roll', function (e) {
       if (e.button === 2) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1936,7 +1987,7 @@ function add_journal_roll_buttons(target, tokenId=undefined, specificImage=undef
 		
 	})
 
-  $currTarget.find("p>em>strong, p>strong>em, div>strong>em, div>em>strong, p>span>em>strong, p>span>strong>em").off("pointerdown.roll touchstart.roll").on("pointerdown.roll touchstart.roll", function (e) {
+  bindTouchAwareRollHandler($currTarget.find("p>em>strong, p>strong>em, div>strong>em, div>em>strong, p>span>em>strong, p>span>strong>em"), 'roll', function (e) {
     if (e.button === 2) return;
     e.preventDefault();
     e.stopPropagation();
