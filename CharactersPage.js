@@ -1095,7 +1095,11 @@ function observe_character_sheet_changes(documentToObserve) {
         $(this).toggleClass('advantageHover', false)
         $(this).toggleClass('disadvantageHover', false)
       })
-      
+      spells.off('contextmenu.prevent').on('contextmenu.prevent', function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      });
       bindTouchAwareRollHandler(spells, 'multiroll', function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -1369,6 +1373,11 @@ function observe_character_sheet_changes(documentToObserve) {
         $(this).toggleClass('advantageHover', false)
         $(this).toggleClass('disadvantageHover', false)
       })
+      attackIcons.off('contextmenu.prevent').on('contextmenu.prevent', function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      });
       bindTouchAwareRollHandler(attackIcons, 'multiroll', function(e) {
         e.preventDefault();
         e.stopPropagation();

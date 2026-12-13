@@ -311,6 +311,11 @@ function forceDdbWsReconnect() {
                     touchRoll.longPressTriggered = true;
                 }
             }, 500);
+            const rollButton = e.target.closest?.('.integrated-dice__container:not(.above-combo-roll):not(.above-aoe):not(.avtt-roll-formula-button)');
+            if (rollButton?.closest('#character-tools-target')) {
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+            }
             return;
         }
         if(e.button == 2) return;
@@ -339,6 +344,10 @@ function forceDdbWsReconnect() {
         clearTimeout(touchRoll.longPressTimer);
         if (!touchRoll.longPressTriggered) {
             interceptRollEvent(e, true, touchRoll.target);
+        } else{
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            e.stopPropagation();
         }
     }, true);
     window.addEventListener('pointercancel', (e) => {
