@@ -228,7 +228,7 @@ class DiceContextMenu {
         });
 
         let rollButton = $(`<button class="dcm-roll-button" tabIndex="0" type="button">Roll</button>`);
-        rollButton.off("pointerdown.click touchstart.click").on("pointerdown.click touchstart.click", function(rollButtonClick) {
+        rollButton.off("click.click").on("click.click", function(rollButtonClick) {
             rollButtonClick.preventDefault();
             (targetDocument.defaultView || window).dcm.rollDice();
             $(targetDocument).find(".dcm-backdrop").remove();

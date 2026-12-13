@@ -66,6 +66,11 @@ function bindTouchAwareRollHandler(elements, eventNamespace, handler) {
     ownerDocument.addEventListener('pointercancel', finishTouch, true);
     ownerDocument.addEventListener('contextmenu', markLongPress, true);
   });
+  $elements.off(`click.preventDefault`).on(`click.preventDefault`, function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  });
 }
 
 $(function() {
