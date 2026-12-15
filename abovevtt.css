@@ -7706,19 +7706,31 @@ button.avtt-roll-formula-button {
 .token-image-modal-footer-title,
 .menu-outer-aura,
 .menu-inner-aura,
-.menu-vision-aura {
+.menu-vision-aura,
+.menu-devilsight-aura,
+.menu-truesight-aura,
+.menu-vision-angle,
+.menu-light-angle {
     display: flex;
     align-self: center;
     line-height: 20px;
 }   
 .menu-outer-aura,
 .menu-inner-aura,
-.menu-vision-aura{
+.menu-vision-aura,
+.menu-devilsight-aura,
+.menu-truesight-aura,
+.menu-vision-angle,
+.menu-light-angle{
     margin: 2px 0px;
 }
 .menu-outer-aura .token-image-modal-footer-title,
 .menu-inner-aura .token-image-modal-footer-title,
-.menu-vision-aura .token-image-modal-footer-title{
+.menu-vision-aura .token-image-modal-footer-title,
+.menu-devilsight-aura .token-image-modal-footer-title,
+.menu-truesight-aura .token-image-modal-footer-title,
+.menu-vision-angle .token-image-modal-footer-title,
+.menu-light-angle .token-image-modal-footer-title{
     margin: 0px 3px 0px 8px;
     display: flex;
     justify-content: flex-end;
