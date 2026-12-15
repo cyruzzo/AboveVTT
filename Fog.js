@@ -4286,7 +4286,10 @@ function drawing_mousedown(e) {
 	}
 	
 	clear_wall_snap();
-	const [pointX, pointY] = get_event_cursor_position(e);
+	let [pointX, pointY] = get_event_cursor_position(e);
+	if (window.DRAWFUNCTION === 'wall-trace' && window.SNAP_WALLS) {
+		[pointX, pointY] = wall_snap(pointX, pointY);
+	}
 	const clickCount = e.detail ?? e.originalEvent?.detail ?? 0;
 	if (window.DRAWFUNCTION === 'token-wall-line' && clickCount >= 2) {
 		finishTokenWallLineDrawing(e);
@@ -4966,7 +4969,10 @@ function drawing_mouseup(e) {
 		clientY: (e.touches) ? ((e.touches[0]) ? e.touches[0].clientY : e.changedTouches[0].clientY) : e.clientY,
 		pageY: (e.touches) ? ((e.touches[0]) ? e.touches[0].pageY : e.changedTouches[0].pageY) : e.pageY,
 	}
-	const [mouseX, mouseY] = get_event_cursor_position(e)
+	let [mouseX, mouseY] = get_event_cursor_position(e)
+	if (window.DRAWFUNCTION === 'wall-trace' && window.SNAP_WALLS) {
+		[mouseX, mouseY] = wall_snap(mouseX, mouseY);
+	}
 	// Return early from this function if we are measuring and have hit the right mouse button
 	if (window.DRAWFUNCTION == "measure" && e.button == 2) {
 		if(window.MOUSEDOWN && WaypointManager.isMeasuring()) {
