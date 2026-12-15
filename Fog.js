@@ -383,6 +383,78 @@ async function create_walls_from_mask_file(file, alphaThreshold = 64) {
 	return walls.length;
 }
 
+function create_walls_from_trace(points) {
+	const {sceneWidth, sceneHeight} = getSceneMapSize();
+	if (!sceneWidth || !sceneHeight || !Array.isArray(points)) return [];
+
+	const sceneScale = window.CURRENT_SCENE_DATA.scale_factor || 1;
+	const path = [];
+	for (const point of points) {
+		const current = [
+			Math.max(0, Math.min(point.x, sceneWidth * sceneScale)),
+			Math.max(0, Math.min(point.y, sceneHeight * sceneScale))
+		];
+		const previous = path[path.length - 1];
+		if (!previous || Math.hypot(current[0] - previous[0], current[1] - previous[1]) >= 2) {
+			path.push(current);
+		}
+	}
+	if (path.length < 2) return [];
+
+	const pointLineDistance = (point, start, end) => {
+		const dx = end[0] - start[0];
+		const dy = end[1] - start[1];
+		if (!dx && !dy) return Math.hypot(point[0] - start[0], point[1] - start[1]);
+		return Math.abs(dy * point[0] - dx * point[1] + end[0] * start[1] - end[1] * start[0]) / Math.hypot(dx, dy);
+	};
+	const tolerance = Math.max(2, Math.min(8, (window.CURRENT_SCENE_DATA.hpps ?? 25) / 8));
+	const keep = new Array(path.length).fill(false);
+	keep[0] = true;
+	keep[path.length - 1] = true;
+	const ranges = [[0, path.length - 1]];
+
+	while (ranges.length) {
+		const [start, end] = ranges.pop();
+		let farthestDistance = tolerance;
+		let farthestIndex = -1;
+		for (let index = start + 1; index < end; index++) {
+			const distance = pointLineDistance(path[index], path[start], path[end]);
+			if (distance > farthestDistance) {
+				farthestDistance = distance;
+				farthestIndex = index;
+			}
+		}
+		if (farthestIndex !== -1) {
+			keep[farthestIndex] = true;
+			ranges.push([start, farthestIndex], [farthestIndex, end]);
+		}
+	}
+
+	const simplified = path.filter((point, index) => keep[index]);
+	const walls = [];
+	const wallScale = window.CURRENT_SCENE_DATA.scale_factor * window.CURRENT_SCENE_DATA.conversion;
+	for (let index = 1; index < simplified.length; index++) {
+		const [x1, y1] = simplified[index - 1];
+		const [x2, y2] = simplified[index];
+		if (Math.hypot(x2 - x1, y2 - y1) < 2) continue;
+		walls.push([
+			'line',
+			'wall',
+			window.DRAWCOLOR,
+			x1,
+			y1,
+			x2,
+			y2,
+			window.LINEWIDTH,
+			wallScale,
+			window.DRAWLOCATION,
+			window.wallBottom,
+			window.wallTop
+		]);
+	}
+	return walls;
+}
+
 
 
 function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
@@ -3963,6 +4035,7 @@ function get_snapped_coordinates(pointX, pointY) {
  * @returns {Array<number>} - The calculated [X, Y] coordinates.
  */
 function get_event_cursor_position(event, preventSnap = false) {
+	preventSnap = preventSnap || window.DRAWFUNCTION === 'wall-trace';
     // Determine the cursor location from the event
     let eventLocation = {
         pageX: (event.touches) ? ((event.touches[0]) ? event.touches[0].pageX : event.changedTouches[0].pageX) : event.pageX,
@@ -4136,6 +4209,11 @@ function drawing_mousedown(e) {
 			window.DRAWTYPE = "filled"
 		window.LINEWIDTH = 6;
 	}
+	else if(window.DRAWFUNCTION === "wall-trace"){
+		window.DRAWCOLOR = data.object_wall !== undefined ? "rgba(0, 180, 80, 1)" : "rgba(0, 255, 0, 1)";
+		window.DRAWTYPE = "filled";
+		window.LINEWIDTH = 6;
+	}
 	else if(window.DRAWFUNCTION === "token-wall-line"){
 		const token = window.TOKEN_OBJECTS[window.drawingTokenWallTokenId];
 		window.DRAWCOLOR = getTokenWallColor(token?.options.tokenWall);
@@ -4221,8 +4299,10 @@ function drawing_mousedown(e) {
 		window.BRUSHWAIT = false;
 		window.BRUSHPOINTS = [];
 		window.BRUSHPOINTS.push({x:window.BEGIN_MOUSEX, y:window.BEGIN_MOUSEY});
-		window.BRUSHPOINTS.push({x:window.BEGIN_MOUSEX-1, y:window.BEGIN_MOUSEY-1});
-		window.BRUSHPOINTS.push({x:window.BEGIN_MOUSEX+1, y:window.BEGIN_MOUSEY+1});
+		if (window.DRAWFUNCTION !== 'wall-trace') {
+			window.BRUSHPOINTS.push({x:window.BEGIN_MOUSEX-1, y:window.BEGIN_MOUSEY-1});
+			window.BRUSHPOINTS.push({x:window.BEGIN_MOUSEX+1, y:window.BEGIN_MOUSEY+1});
+		}
 		drawBrushstroke(context, window.BRUSHPOINTS,window.DRAWCOLOR,window.LINEWIDTH);
 	}
 	else if(window.DRAWSHAPE === 'brush-arrow'){
@@ -4904,7 +4984,8 @@ function drawing_mouseup(e) {
 		window.DRAWFUNCTION == "elev" || 
 		window.DRAWFUNCTION == "audio-polygon" ||
 		window.DRAWFUNCTION == "token-wall-polygon" ||
-		window.DRAWFUNCTION == "token-wall-line") && e.which !== 1 && !e.touches)
+		window.DRAWFUNCTION == "token-wall-line" ||
+		window.DRAWFUNCTION == "wall-trace") && e.which !== 1 && !e.touches)
 	{
 		return;
 	}
@@ -4941,7 +5022,22 @@ function drawing_mouseup(e) {
 		 window.CURRENT_SCENE_DATA.scale_factor*window.CURRENT_SCENE_DATA.conversion,
 		 window.DRAWLOCATION];
 
-	if (window.DRAWFUNCTION === 'token-wall-line') {
+	if (window.DRAWFUNCTION === 'wall-trace') {
+		window.MOUSEDOWN = false;
+		const walls = create_walls_from_trace([...(window.BRUSHPOINTS ?? []), {x: mouseX, y: mouseY}]);
+		if (walls.length) {
+			window.DRAWINGS.push(...walls);
+			pushWallUndo({undo: walls.map(wall => [...wall])});
+			redraw_light_walls({wallsChanged: true});
+			redraw_light();
+			redraw_fog();
+			redraw_elev();
+			redraw_drawn_light();
+			redraw_drawings();
+			sync_drawings({wallsChanged: true});
+		}
+	}
+	else if (window.DRAWFUNCTION === 'token-wall-line') {
 		saveTokenWallLine(e, mouseX, mouseY);
 		return;
 	}
@@ -7572,6 +7668,7 @@ function init_walls_menu(buttons){
 					Draw Wall
 			</button>
 		</div>`);
+	const traceWallsDesc = `Drag to trace a wall path. The path is simplified into connected straight wall segments.`;
 	const circularPolyDesc = `Draw a circular/arc polygon by clicking 3 points. First for starting point, second for size, third for arc length up to a full circle.`;
 	wall_menu.append(
 	`<div class='ddbc-tab-options--layout-pill' data-desc="${circularPolyDesc}">
@@ -7596,7 +7693,13 @@ function init_walls_menu(buttons){
 				3p Rect
 		</button>
 	</div>`);
-	
+	wall_menu.append(
+	`<div class='ddbc-tab-options--layout-pill' data-desc="${traceWallsDesc}">
+		<button id='trace_walls' class='drawbutton menu-option ddbc-tab-options__header-heading'
+			data-shape='brush' data-function="wall-trace" data-unique-with="draw">
+				Trace Walls
+		</button>
+	</div>`);
 	const heightConvertDesc = `Changes the base/top of all walls in a selected area to values below.`
 	wall_menu.append(
 		`<div class='ddbc-tab-options--layout-pill menu-option' data-desc="${heightConvertDesc}">
