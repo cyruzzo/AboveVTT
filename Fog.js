@@ -4104,13 +4104,12 @@ const [wall_snap, clear_wall_snap] = function () {
 		}
 		return ret;
 	}
-	function wall_snap(x, y, limit) {
+	function wall_snap(x, y, limit, additionalPoints = []) {
 		if(current_wall_snap_points === null) current_wall_snap_points = collect_wall_snap_points();
 		    const zoom = Math.max(1, window.ZOOM);
 			const minLimit = Math.min(window.CURRENT_SCENE_DATA.hpps/2, 15 * window.CURRENT_SCENE_DATA.scale_factor)/zoom
     		if(!limit) limit = Math.max(5, minLimit);
-		for(let i=0; i<current_wall_snap_points.length; i++) {
-			const [px, py] = current_wall_snap_points[i];
+		for(const [px, py] of [...additionalPoints, ...current_wall_snap_points]) {
 			const pdist = Math.sqrt(Math.pow(px - x,2) + Math.pow(py - y, 2));
 			if(pdist < limit) {
 				return [px, py];
@@ -4971,7 +4970,13 @@ function drawing_mouseup(e) {
 	}
 	let [mouseX, mouseY] = get_event_cursor_position(e)
 	if (window.DRAWFUNCTION === 'wall-trace' && window.SNAP_WALLS) {
-		[mouseX, mouseY] = wall_snap(mouseX, mouseY);
+		const firstPoint = window.BRUSHPOINTS?.[0];
+		[mouseX, mouseY] = wall_snap(
+			mouseX,
+			mouseY,
+			undefined,
+			firstPoint ? [[firstPoint.x, firstPoint.y]] : []
+		);
 	}
 	// Return early from this function if we are measuring and have hit the right mouse button
 	if (window.DRAWFUNCTION == "measure" && e.button == 2) {
