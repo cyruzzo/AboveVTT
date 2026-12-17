@@ -2521,34 +2521,42 @@ function close_elev_legend(){
 	close_and_cleanup_generic_draggable_window('elev_legend_window')
 }
 
-function check_token_elev(tokenid, elevContext=undefined){
-	if(elevContext == undefined){
-		elevContext = $('#elev_overlay')[0].getContext('2d', {willReadFrequently: true});
+// Canvas privacy noise can shift individual color channels. Prefer an exact
+// palette match, then a unique nearest color within two levels per channel.
+function elevationAtPixel(data, i, heights) {
+	if (data[i+3] < 100) return;
+	const exact = heights[`rgba(${data[i]},${data[i+1]},${data[i+2]},1)`];
+	if (exact != null && exact !== '') return exact;
+	let best = Infinity, result;
+	for (const [color, height] of Object.entries(heights)) {
+		const rgb = color.match(/^rgba\((\d+),(\d+),(\d+),1\)$/);
+		if (!rgb || height == null || height === '') continue;
+		const dr = data[i]-rgb[1], dg = data[i+1]-rgb[2], db = data[i+2]-rgb[3];
+		if (Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db)) > 2) continue;
+		const distance = dr*dr + dg*dg + db*db;
+		if (distance < best) {
+			best = distance;
+			result = height;
+		} else if (distance === best && height !== result) result = undefined;
 	}
-	function check_elevation_around_position(x, y){
-		let mapElev;
-		let pixeldata = elevContext.getImageData(left-1, top-1, 2, 2).data;
-		for(let i = 0; i<pixeldata.length; i+=4){
-			const mapElev =`rgba(${pixeldata[i]},${pixeldata[i+1]},${pixeldata[i+2]},1)`;
-			if(window.elevHeights[mapElev] != undefined && window.elevHeights[mapElev] != '')
-				return mapElev;
-		}
-		return false;
-	}
-	let token = window.TOKEN_OBJECTS[tokenid];
-	let left = (parseInt(token.options.left) + (token.options.size / 2)) / window.CURRENT_SCENE_DATA.scale_factor;
-	let top = (parseInt(token.options.top) + (token.options.size / 2)) / window.CURRENT_SCENE_DATA.scale_factor;
-	let pixeldata = elevContext.getImageData(left, top, 1, 1).data;
-	let mapElev =`rgba(${pixeldata[0]},${pixeldata[1]},${pixeldata[2]},1)`;
+	return result;
+}
 
-	if(window.elevHeights != undefined && mapElev != undefined){
-		if(window.elevHeights[mapElev] != undefined && window.elevHeights[mapElev] != '' ){
-			token.options.mapElev = window.elevHeights[mapElev];
-		} else{
-			const nearByElevation = check_elevation_around_position(left, top);
-			token.options.mapElev = nearByElevation != false ? window.elevHeights[nearByElevation] : 0;
+function check_token_elev(tokenid, elevContext=undefined){
+	if (!window.elevHeights) return;
+	elevContext ??= $('#elev_overlay')[0].getContext('2d', {willReadFrequently: true});
+	const options = window.TOKEN_OBJECTS[tokenid].options;
+	const left = Math.floor((parseInt(options.left) + options.size/2) / window.CURRENT_SCENE_DATA.scale_factor);
+	const top = Math.floor((parseInt(options.top) + options.size/2) / window.CURRENT_SCENE_DATA.scale_factor);
+	const pixels = elevContext.getImageData(left-1, top-1, 2, 2).data;
+	for (const i of [12, 0, 4, 8]) {
+		const height = elevationAtPixel(pixels, i, window.elevHeights);
+		if (height != null) {
+			options.mapElev = height;
+			return;
 		}
 	}
+	options.mapElev = 0;
 }
 
 function redraw_drawn_light(darknessMoved = false){
