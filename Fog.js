@@ -2303,12 +2303,7 @@ function redraw_drawings() {
 		let isFilled = fill === 'filled';
 		
 		if(drawings[i][1] =='elev'){
-		  let arr = window.elevHeights != undefined && Object.keys(window.elevHeights).length != 0 ? Object.values(window.elevHeights) : [50];
-		  let max = Math.max(...arr) ;
-		  let min = Math.min(...arr);
-		  max = Math.max(Math.abs(min), max);
-
-		  color = numToColor(color, 0.8, max);
+			color = elevationPreviewColor(color);
 		}
 
 		// Will default to 'above fog' draw layer for existing drawings
@@ -2420,10 +2415,8 @@ function redraw_elev(openLegened = false) {
 
 	offscreenDraw.width = canvas.width;
 	offscreenDraw.height = canvas.height;
-	let elevColorArr = drawings.length > 0 ? drawings.map(d=> d[2]) : [50]
-	let maxHeight = Math.max(...elevColorArr);
-	let minHeight = Math.min(...elevColorArr);
-	maxHeight = maxHeight == 0 && minHeight == 0 ? 50 : Math.max(Math.abs(minHeight), maxHeight);
+	const colors = elevationPalette(drawings.map(d => Number(d[2])));
+	for (const [height, color] of colors) window.elevHeights[color] = height;
 
 	let wallCache = [];
 	let allWalls = [];
@@ -2433,12 +2426,8 @@ function redraw_elev(openLegened = false) {
 		fill = 'filled';
 		let isFilled = true;
 		
-		let mapElev = color;
-
-		color = numToColor(color, 1, maxHeight);
-		
-		window.elevHeights[color] = mapElev;
-
+		color = colors.get(Number(color));
+		if (!color) continue;
 
 		if(fill == 'dot'){
 			offscreenContext.setLineDash([lineWidth, 3*lineWidth])
@@ -2521,34 +2510,67 @@ function close_elev_legend(){
 	close_and_cleanup_generic_draggable_window('elev_legend_window')
 }
 
-function check_token_elev(tokenid, elevContext=undefined){
-	if(elevContext == undefined){
-		elevContext = $('#elev_overlay')[0].getContext('2d', {willReadFrequently: true});
-	}
-	function check_elevation_around_position(x, y){
-		let mapElev;
-		let pixeldata = elevContext.getImageData(left-1, top-1, 2, 2).data;
-		for(let i = 0; i<pixeldata.length; i+=4){
-			const mapElev =`rgba(${pixeldata[i]},${pixeldata[i+1]},${pixeldata[i+2]},1)`;
-			if(window.elevHeights[mapElev] != undefined && window.elevHeights[mapElev] != '')
-				return mapElev;
-		}
-		return false;
-	}
-	let token = window.TOKEN_OBJECTS[tokenid];
-	let left = (parseInt(token.options.left) + (token.options.size / 2)) / window.CURRENT_SCENE_DATA.scale_factor;
-	let top = (parseInt(token.options.top) + (token.options.size / 2)) / window.CURRENT_SCENE_DATA.scale_factor;
-	let pixeldata = elevContext.getImageData(left, top, 1, 1).data;
-	let mapElev =`rgba(${pixeldata[0]},${pixeldata[1]},${pixeldata[2]},1)`;
+// Spacing of 2 * 5 + 1 keeps shifts of up to five per channel unambiguous.
+const ELEV_COLOR_STEP = 11;
 
-	if(window.elevHeights != undefined && mapElev != undefined){
-		if(window.elevHeights[mapElev] != undefined && window.elevHeights[mapElev] != '' ){
-			token.options.mapElev = window.elevHeights[mapElev];
-		} else{
-			const nearByElevation = check_elevation_around_position(left, top);
-			token.options.mapElev = nearByElevation != false ? window.elevHeights[nearByElevation] : 0;
+function elevationPalette(heights) {
+	heights = heights.filter(Number.isFinite);
+	const colors = new Map();
+	const step = ELEV_COLOR_STEP;
+	const levels = Math.floor(255 / step);
+	const max = Math.max(...heights.map(Math.abs), 1);
+	// Reserve colors off the gradient for unusually large palettes.
+	function* overflowColors() {
+		for (let g = 255; g >= 0; g -= step)
+			for (let r = step; r <= 255; r += step)
+				for (let b = step; b <= 255; b += step)
+					yield `rgba(${r},${g},${b},1)`;
+	}
+	const overflow = overflowColors();
+	// Keep the green-to-red/blue gradient. Reserve room for each remaining
+	// height so an extreme outlier cannot collapse nearby colors together.
+	if (heights.includes(0)) colors.set(0, 'rgba(0,255,0,1)');
+	for (const sign of [-1, 1]) {
+		const sorted = [...new Set(heights.filter(h => h * sign > 0))].sort((a,b) => sign * (a-b));
+		let previous = 0;
+		for (const [i, height] of sorted.entries()) {
+			if (i >= levels) {
+				const color = overflow.next().value;
+				if (!color) break;
+				colors.set(height, color);
+				continue;
+			}
+			const ideal = Math.round(Math.abs(height) / max * levels);
+			const slot = Math.max(previous + 1, Math.min(ideal, levels - sorted.length + i + 1));
+			previous = slot;
+			const value = slot * step;
+			colors.set(height, sign > 0 ? `rgba(${value},${255-value},0,1)` : `rgba(0,${255-value},${value},1)`);
 		}
 	}
+	return colors;
+}
+
+function elevationAtPixel(data, i, heights) {
+	if (data[i+3] < 100) return;
+	const snap = value => Math.round(value / ELEV_COLOR_STEP) * ELEV_COLOR_STEP;
+	return heights[`rgba(${snap(data[i])},${255-snap(255-data[i+1])},${snap(data[i+2])},1)`];
+}
+
+function check_token_elev(tokenid, elevContext=undefined){
+	if (!window.elevHeights) return;
+	elevContext ??= $('#elev_overlay')[0].getContext('2d', {willReadFrequently: true});
+	const options = window.TOKEN_OBJECTS[tokenid].options;
+	const left = Math.floor((parseInt(options.left) + options.size/2) / window.CURRENT_SCENE_DATA.scale_factor);
+	const top = Math.floor((parseInt(options.top) + options.size/2) / window.CURRENT_SCENE_DATA.scale_factor);
+	const pixels = elevContext.getImageData(left-1, top-1, 2, 2).data;
+	for (const i of [12, 0, 4, 8]) {
+		const height = elevationAtPixel(pixels, i, window.elevHeights);
+		if (height != null) {
+			options.mapElev = height;
+			return;
+		}
+	}
+	options.mapElev = 0;
 }
 
 function redraw_drawn_light(darknessMoved = false){
@@ -4069,19 +4091,11 @@ function get_event_cursor_position(event, preventSnap = false) {
     return [pointX, pointY];
 }
 
-function numToColor(num, alpha, max) {
-    let valueAsPercentageOfMax = num / max;
-	// actual max is 16777215 but represnts white so we will take a max that is
-	// below this to avoid white
-	let MAX_RGB_INT = 255;
-	let valueFromMaxRgbInt = Math.floor(MAX_RGB_INT * valueAsPercentageOfMax);
-	  
-	  
-	let blue = num < 0 ? Math.floor(MAX_RGB_INT * -1 * valueAsPercentageOfMax) : 0;
-	let green = num < 0 ? Math.floor(MAX_RGB_INT * (1 + valueAsPercentageOfMax)) : Math.floor(MAX_RGB_INT * (1 - valueAsPercentageOfMax));
-	let red =  num < 0 ? 0 : Math.floor(MAX_RGB_INT * valueAsPercentageOfMax);
-
-  	return "rgba(" + red + "," + green + "," + blue + "," + alpha + ")";
+function elevationPreviewColor(height) {
+	const heights = window.elevHeights || {};
+	const existing = Object.keys(heights).find(key => heights[key] === Number(height));
+	const color = existing ?? elevationPalette([...Object.values(heights), Number(height)]).get(Number(height));
+	return color?.replace(',1)', ',0.8)') || 'transparent';
 }
 
 //snap point to a near wall point
@@ -4250,11 +4264,7 @@ function drawing_mousedown(e) {
 		}		
 	}
 	else if(window.DRAWFUNCTION === 'elev'){
-		let elevColorArr = window.elevHeights != undefined && Object.keys(window.elevHeights).length != 0 ? Object.values(window.elevHeights) : [50];
-		let maxHeight = Math.max(...elevColorArr);
-		let minHeight = Math.min(...elevColorArr);
-		maxHeight = Math.max(Math.abs(minHeight), maxHeight);
-		window.DRAWCOLOR = numToColor(window.mapElev, 0.8, maxHeight);
+		window.DRAWCOLOR = elevationPreviewColor(window.mapElev);
 		window.DRAWTYPE = "filled"
 		context.globalAlpha = 0.5;
 	}
