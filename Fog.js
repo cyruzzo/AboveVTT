@@ -6706,6 +6706,10 @@ function calculateFourthPoint(point1, point2, point3) {
     return { x: point3.x - dx, y: point3.y - dy };
 }
 function clear_temp_canvas(playerId=window.PLAYER_ID){
+	if(!window.temp_canvas || !window.temp_context){
+		noisy_log("clear_temp_canvas called before temp_canvas or temp_context was initialised, skipping clear_temp_canvas");
+		return;
+	}
 	window.temp_context.clearRect(0, 0, window.temp_canvas.width, window.temp_canvas.height); 
 }
 
