@@ -126,6 +126,7 @@ const relayedDiscordRollKeys = new Set();
 const relayedDiscordChatKeys = new Set();
 
 function init_discord_relay_lock() {
+  if(!is_abovevtt_page()) return;
   const gameId = (typeof find_game_id === 'function' && find_game_id()) || 'global';
   const lockName = 'abovevtt_discord_relay_' + gameId;
   if (navigator?.locks?.request) {
@@ -134,7 +135,7 @@ function init_discord_relay_lock() {
         window.isDiscordRelayLeader = true;
         await new Promise(() => {});
       } else {
-        // Another tab of this exact game already has the leader lock
+        noisy_log(`Another tab is already the discord relay leader for gameId ${gameId}. This tab will not relay messages to Discord.`);
         window.isDiscordRelayLeader = false;
       }
     }).catch(() => {
