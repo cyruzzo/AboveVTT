@@ -7679,15 +7679,7 @@ function init_walls_menu(buttons){
 					Draw Wall
 			</button>
 		</div>`);
-	const traceWallsDesc = `Drag to trace a wall path. The path is simplified into connected straight wall segments.`;
-	const circularPolyDesc = `Draw a circular/arc polygon by clicking 3 points. First for starting point, second for size, third for arc length up to a full circle.`;
-	wall_menu.append(
-	`<div class='ddbc-tab-options--layout-pill' data-desc="${circularPolyDesc}">
-		<button id='draw_line' class='drawbutton menu-option  ddbc-tab-options__header-heading'
-			data-shape='3pointRound' data-function="wall" data-unique-with="draw">
-				CircularPoly
-		</button>
-	</div>`);
+
 	const rectDesc = `Draw 4 walls in the shape of rectangle by dragging from one corner to the opposite corner.`;
 	wall_menu.append(
 	`<div class='ddbc-tab-options--layout-pill' data-desc="${rectDesc}">
@@ -7704,6 +7696,15 @@ function init_walls_menu(buttons){
 				3p Rect
 		</button>
 	</div>`);
+	const circularPolyDesc = `Draw a circular/arc polygon by clicking 3 points. First for starting point, second for size, third for arc length up to a full circle.`;
+	wall_menu.append(
+	`<div class='ddbc-tab-options--layout-pill' data-desc="${circularPolyDesc}">
+		<button id='draw_line' class='drawbutton menu-option  ddbc-tab-options__header-heading'
+			data-shape='3pointRound' data-function="wall" data-unique-with="draw">
+				CircularPoly
+		</button>
+	</div>`);
+	const traceWallsDesc = `Drag to trace a wall path. The path is simplified into connected straight wall segments.`;
 	wall_menu.append(
 	`<div class='ddbc-tab-options--layout-pill' data-desc="${traceWallsDesc}">
 		<button id='trace_walls' class='drawbutton menu-option ddbc-tab-options__header-heading'
