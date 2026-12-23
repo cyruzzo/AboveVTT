@@ -43,10 +43,14 @@ $(function() {
         if (is_release_build()) {
           // in case someone left this on during beta testing, we should not allow it here
           set_avtt_setting_value("aggressiveErrorMessages", false);
+          set_avtt_setting_value("noisyLogs", false);
         }
+        const noisyLogs = get_avtt_setting_default_value("noisyLogs");
+        window.enableNoisyLogs = get_logging_level() ?? (isNaN(noisyLogs) || noisyLogs === false ? undefined : noisyLogs);
         if (is_abovevtt_page()) {
           monitor_console_logs();
         }
+        init_discord_relay_lock();
         window.diceRoller = new DiceRoller();  
         localStorage.removeItem("ScenesHandler" + gameId);
         let scenesKeys = Object.entries(localStorage).filter(key => key[0].includes('ScenesHandler'));
