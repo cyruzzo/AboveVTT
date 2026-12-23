@@ -1001,6 +1001,22 @@ function avtt_settings(campaignSettings = false) {
 			defaultValue: false,
 			class: 'debug'
 		});
+		const extraLogsDesc = `Adds extra logs to the console for debugging and testing purposes. A dev may ask you to enable a certain level of logging before sending logs.`;
+		settings.push({
+			name: "noisyLogs",
+			label: "Extra Logs for Debugging",
+			type: "dropdown",
+			options: [
+				{ value: false, label: "Disabled", description: extraLogsDesc },
+				{ value: 0, label: "Minimal", description: extraLogsDesc },
+				{ value: 1, label: "Low", description: extraLogsDesc },
+				{ value: 2, label: "Moderate", description: extraLogsDesc },
+				{ value: 3, label: "Everything", description: extraLogsDesc },
+				{ value: 4, label: "Overkill (will spam log if using p2p, generally for p2p testing only)", description: extraLogsDesc }		
+			],
+			defaultValue: false,
+			class: 'debug'
+		});
 	}
 
 	return settings;
@@ -1122,7 +1138,7 @@ function get_avtt_setting_default_value(name) {
 	return undefined;
 }
 function get_avtt_setting_value(name) {
-	if (name === "aggressiveErrorMessages" && is_release_build()) {
+	if ((name === "aggressiveErrorMessages" || name === "noisyLogs") && is_release_build()) {
 		return false; // never allow this in a release build
 	}
 	let setValue;
@@ -1265,6 +1281,9 @@ function set_avtt_setting_value(name, newValue) {
 			break;
 		case "alwaysHideScrollbar":
 			hide_or_unhide_scrollbar();
+			break;
+		case "noisyLogs":
+			window.enableNoisyLogs = get_logging_level() ?? (isNaN(newValue) || newValue === false ? undefined : newValue);
 			break;
 	}
 }

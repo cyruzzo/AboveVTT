@@ -6706,6 +6706,10 @@ function calculateFourthPoint(point1, point2, point3) {
     return { x: point3.x - dx, y: point3.y - dy };
 }
 function clear_temp_canvas(playerId=window.PLAYER_ID){
+	if(!window.temp_canvas || !window.temp_context){
+		noisy_log("clear_temp_canvas called before temp_canvas or temp_context was initialised, skipping clear_temp_canvas");
+		return;
+	}
 	window.temp_context.clearRect(0, 0, window.temp_canvas.width, window.temp_canvas.height); 
 }
 
@@ -7679,15 +7683,7 @@ function init_walls_menu(buttons){
 					Draw Wall
 			</button>
 		</div>`);
-	const traceWallsDesc = `Drag to trace a wall path. The path is simplified into connected straight wall segments.`;
-	const circularPolyDesc = `Draw a circular/arc polygon by clicking 3 points. First for starting point, second for size, third for arc length up to a full circle.`;
-	wall_menu.append(
-	`<div class='ddbc-tab-options--layout-pill' data-desc="${circularPolyDesc}">
-		<button id='draw_line' class='drawbutton menu-option  ddbc-tab-options__header-heading'
-			data-shape='3pointRound' data-function="wall" data-unique-with="draw">
-				CircularPoly
-		</button>
-	</div>`);
+
 	const rectDesc = `Draw 4 walls in the shape of rectangle by dragging from one corner to the opposite corner.`;
 	wall_menu.append(
 	`<div class='ddbc-tab-options--layout-pill' data-desc="${rectDesc}">
@@ -7704,6 +7700,15 @@ function init_walls_menu(buttons){
 				3p Rect
 		</button>
 	</div>`);
+	const circularPolyDesc = `Draw a circular/arc polygon by clicking 3 points. First for starting point, second for size, third for arc length up to a full circle.`;
+	wall_menu.append(
+	`<div class='ddbc-tab-options--layout-pill' data-desc="${circularPolyDesc}">
+		<button id='draw_line' class='drawbutton menu-option  ddbc-tab-options__header-heading'
+			data-shape='3pointRound' data-function="wall" data-unique-with="draw">
+				CircularPoly
+		</button>
+	</div>`);
+	const traceWallsDesc = `Drag to trace a wall path. The path is simplified into connected straight wall segments.`;
 	wall_menu.append(
 	`<div class='ddbc-tab-options--layout-pill' data-desc="${traceWallsDesc}">
 		<button id='trace_walls' class='drawbutton menu-option ddbc-tab-options__header-heading'

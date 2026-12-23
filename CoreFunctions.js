@@ -145,11 +145,6 @@ function init_discord_relay_lock() {
   }
 }
 
-// Initialize leader election on page startup
-$(function() {
-  init_discord_relay_lock();
-});
-
 function decode_base64_chat_text(str) {
   if (typeof str !== 'string' || !str.startsWith('base64')) return str;
   const b64 = str.replace(/^base64/, '');
