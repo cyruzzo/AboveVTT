@@ -46,10 +46,32 @@ class AboveApi {
     try {
       request = await fetch(url);
     } catch (error) {
+      if (action === "getSceneList") {
+        throw new Error(`AboveApi network error for '${action}'`);
+      }
       const wrappedError = new Error(`AboveApi network error for '${action}': ${error.message}`);
       throw wrappedError;
     }
+    let sceneListResponseDetails;
+    if (action === "getSceneList") {
+      const mediaType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+      // A server-controlled header can contain private data even before its parameters.
+      const safeMediaType = [
+        "application/json",
+        "application/problem+json",
+        "application/octet-stream",
+        "application/xhtml+xml",
+        "application/xml",
+        "text/html",
+        "text/plain",
+        "text/xml"
+      ].find(type => type === mediaType) ?? (mediaType ? "unrecognized" : "missing");
+      sceneListResponseDetails = `HTTP ${request.status}, Content-Type: ${safeMediaType}`;
+    }
     if (!request.ok) {
+      if (sceneListResponseDetails) {
+        throw new Error(`AboveApi request failed for '${action}' (${sceneListResponseDetails})`);
+      }
       const errorText = await request.text().catch(() => 'Unknown error');
       const httpError = new Error(`AboveApi HTTP ${request.status} for '${action}': ${errorText}`);
       throw httpError;
@@ -58,16 +80,33 @@ class AboveApi {
     try {
       response = await request.json();
     } catch (error) {
+      if (sceneListResponseDetails) {
+        // JSON parser messages can contain excerpts of the response body.
+        let reason = "response body could not be read";
+        if (error instanceof SyntaxError) {
+          reason = error.message.startsWith("Unexpected end of JSON input")
+            ? "SyntaxError: unexpected end of JSON input"
+            : "SyntaxError: malformed JSON";
+        } else if (error instanceof TypeError) {
+          reason = "TypeError: response body could not be read";
+        } else if (error.name === "AbortError") {
+          reason = "AbortError: response body read was aborted";
+        }
+        throw new Error(`AboveApi: invalid JSON response for '${action}' (${sceneListResponseDetails}, ${reason})`);
+      }
       const parseError = new Error(`AboveApi: invalid JSON response for '${action}'`);
       throw parseError;
     }
-    this.checkForErrors(response);
+    const safeErrorMessage = sceneListResponseDetails
+      ? `AboveApi service error for 'getSceneList' (${sceneListResponseDetails})`
+      : undefined;
+    this.checkForErrors(response, safeErrorMessage);
     return response;
   }
 
-  static checkForErrors(response) {
+  static checkForErrors(response, safeErrorMessage) {
     if (typeof response.message === "string" && response.message.toLowerCase().includes("error")) {
-      throw new Error(response.message);
+      throw new Error(safeErrorMessage ?? response.message);
     }
   }
 
