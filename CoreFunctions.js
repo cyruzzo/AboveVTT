@@ -4279,6 +4279,54 @@ function sendPopElement(element, whisper) {
     console.error("Could not find image to pop", src);
   }
 }
+
+async function ensureTokenMonsterData(tokens) {
+  const monsterIds = [...new Set(tokens
+    .filter(token => typeof token.options.monster === 'number' && token.options.itemType === 'monster')
+    .map(token => token.options.monster)
+    .filter(monsterId => cached_monster_items[monsterId] === undefined))];
+  if (monsterIds.length > 0) {
+    await new Promise(resolve => fetch_and_cache_monsters(monsterIds, resolve));
+  }
+}
+async function getTokenPopupItem(token) {
+  let src = token.options.imgsrc.startsWith('above-bucket-not-a-url')
+    ? await getAvttStorageUrl(token.options.imgsrc)
+    : token.options.imgsrc;
+  const video = token.options.videoToken == true || ['.mp4', '.webm', '.m4v'].some(extension => src.includes(extension));
+  if (video) return { src, type: 'iframe' };
+
+  if (typeof token.options.monster === 'number' && token.options.itemType === 'monster') {
+    await ensureTokenMonsterData([token]);
+    const monsterData = cached_monster_items[token.options.monster]?.monsterData;
+    const useMonsterAvatars = monsterData &&
+      (token.options.alternativeImages?.length === 0 || token.options.imgsrc === monsterData.avatarUrl);
+    if (useMonsterAvatars) {
+      const candidates = [monsterData.largeAvatarUrl];
+      if (monsterData.largeAvatarUrl) {
+        const parts = monsterData.largeAvatarUrl.split('/');
+        if (parts.length >= 3) {
+          parts[parts.length - 2] = '1000';
+          parts[parts.length - 3] = '1000';
+          candidates.push(parts.join('/')); // builds into /1000/1000/avatar.jpg
+        }
+      }
+      candidates.push(monsterData.avatarUrl, monsterData.basicAvatarUrl);
+      for (const candidate of [...new Set(candidates.filter(Boolean))]) {
+        src = candidate;
+        const loaded = await new Promise(resolve => {
+          const image = new Image();
+          image.onload = () => resolve(true);
+          image.onerror = () => resolve(false);
+          image.src = candidate;
+        });
+        if (loaded) break;
+      }
+    }
+  }
+  return { src, type: 'image' };
+}
+
 function sendClonedElement(element, whisper) {
   const targetBlock = $(element).clone();
   targetBlock.find('button.block-send-to-game-log').remove();
