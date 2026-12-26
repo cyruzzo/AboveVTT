@@ -1538,10 +1538,39 @@ function token_context_menu_expanded(tokenIds, e, crossScenePortalData) {
 	let toTopMenuButton = $("<button class='material-icons to-top'>Move to Top</button>");
 	let toBottomMenuButton = $("<button class='material-icons to-bottom'>Move to Bottom</button>")
 	let sendToGamelogButton = $("<button class='material-icons send-to'>Send To Gamelog</button>")
+	let viewTokenImagesButton = $("<button class='material-icons view-token-images' type='button' title='View token images'></button>")
+	let tokenImageActions = $("<div class='token-image-actions'></div>");
+	tokenImageActions.append(sendToGamelogButton, viewTokenImagesButton);
 
 	body.append(toTopMenuButton);
 	body.append(toBottomMenuButton);
-	body.append(sendToGamelogButton);
+	body.append(tokenImageActions);
+
+	const createTokenImage = async token => {
+		const imageSrc = token.options.imgsrc.startsWith('above-bucket-not-a-url')
+			? await getAvttStorageUrl(token.options.imgsrc)
+			: token.options.imgsrc;
+		const video = token.options.videoToken == true || ['.mp4', '.webm', '.m4v'].some(extension => imageSrc.includes(extension));
+		const tokenImage = $(`<div class="image" style="display: block; max-width:100%;"><${video ? 'video disableremoteplayback muted' : 'img'} class='magnify' style='max-width:100%;' href='${imageSrc}' src='${imageSrc}'/>  </div>`);
+		const monsterId = token.options.monster;
+		const isMonster = typeof monsterId === 'number' && token.options.itemType === 'monster';
+
+		if (!video && isMonster) {
+			const monsterData = cached_monster_items[monsterId]?.monsterData;
+			const isMonsterAvatar = monsterData &&
+				(token.options.alternativeImages?.length == 0 || token.options.imgsrc == monsterData.avatarUrl);
+			if (isMonsterAvatar) {
+				tokenImage.find('img').attr({
+					src: monsterData.largeAvatarUrl,
+					'data-large-avatar-url': monsterData.largeAvatarUrl,
+					'data-avatar-url': monsterData.avatarUrl,
+					'data-basic-avatar-url': monsterData.basicAvatarUrl,
+					'data-current-avatar-url': 'largeAvatarUrl'
+				});
+			}
+		}
+		return tokenImage;
+	};
 
 	toTopMenuButton.off().on("click", function(tokenIds){
 		tokens.forEach(token => {
@@ -1555,47 +1584,17 @@ function token_context_menu_expanded(tokenIds, e, crossScenePortalData) {
 		});
 	});
 
-	sendToGamelogButton.off().on("click", function(tokenIds){
-		tokens.forEach(async token => {				
-			
-			function setImageAttr(tokenImage, token){
-				let largeAvatar = cached_monster_items[token.options.monster].monsterData.largeAvatarUrl;
-			    let avatar = cached_monster_items[token.options.monster].monsterData.avatarUrl;
-			    let basicAvatar = cached_monster_items[token.options.monster].monsterData.basicAvatarUrl;
-			    tokenImage.find('img').attr('src', largeAvatar);
-			    tokenImage.find('img').attr('data-large-avatar-url', largeAvatar);
-			    tokenImage.find('img').attr('data-avatar-url', largeAvatar);
-			    tokenImage.find('img').attr('data-basic-avatar-url', largeAvatar);
-			    tokenImage.find('img').attr('data-current-avatar-url', "largeAvatarUrl");
-			}
-
-			const imageSrc = token.options.imgsrc.startsWith('above-bucket-not-a-url') ? await getAvttStorageUrl(token.options.imgsrc) : token.options.imgsrc;
-			let tokenImage = $(`<div class="image" style="display: block; max-width:100%;"><${(token.options.videoToken == true || ['.mp4', '.webm', '.m4v'].some(d => imageSrc.includes(d))) ? 'video disableremoteplayback muted' : 'img'} class='magnify' style='max-width:100%;' href='${imageSrc}' src='${imageSrc}'/>  </div>`);
-			
-			if(typeof token.options.monster == 'number' && token.options.itemType == 'monster' && (token.options.alternativeImages?.length == 0 || token.options.imgsrc == cached_monster_items[token.options.monster]?.monsterData?.avatarUrl)){
-
-				if(cached_monster_items[token.options.monster] != undefined){
-					setImageAttr(tokenImage, token);
-					send_html_to_gamelog(tokenImage[0].outerHTML);
-				}
-				else{
-					fetch_and_cache_monsters([token.options.monster], function(){
-						setImageAttr(tokenImage, token);
-						send_html_to_gamelog(tokenImage[0].outerHTML);
-					})
-				}
-			}
-			else{
-				send_html_to_gamelog(tokenImage[0].outerHTML);
-			}
-
-			
-
-           	
-            
-		});
+	sendToGamelogButton.off().on("click", async function(){
+		await ensureTokenMonsterData(tokens);
+		for (const token of tokens) {
+			const tokenImage = await createTokenImage(token);
+			send_html_to_gamelog(tokenImage[0].outerHTML);
+		}
 	});
 
+	viewTokenImagesButton.off().on("click", function(){
+		window.pop_up_selected_token_images(tokenIds);
+	});
 
 	
 	body.append(build_menu_stat_inputs(tokenIds));

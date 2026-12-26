@@ -4097,6 +4097,11 @@ body .tooltip-hover.vehicle-tooltip {
     font-family: "Material Icons", sans-serif !important;
     font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48;
 }
+#tokenOptionsContainer .material-icons.view-token-images:before {
+    position: relative;
+    left: 0;
+}
+
 #tokenOptionsContainer .condition-lock.material-symbols-outlined:before {
     left:0px;
 }
@@ -4117,6 +4122,9 @@ body .tooltip-hover.vehicle-tooltip {
 }
 #tokenOptionsContainer .send-to:before {
     content: "\ea77" !important;
+}
+#tokenOptionsContainer .view-token-images:before {
+    content: "\e8b6" !important;
 }
 .icon-edit:before,
 .context-menu-icon-edit:before {
@@ -8902,7 +8910,8 @@ button span.onedrive-btn-status{
 #tokenOptionsContainer>button,
 #tokenOptionsContainer>div>button,
 #notes-flyout button,
-#adjustments-flyout>div>button {
+#adjustments-flyout>div>button,
+.token-image-actions>button {
     line-height: 24px;
     border: 1px solid #ddd;
     border-radius: 5px;
@@ -8911,7 +8920,8 @@ button span.onedrive-btn-status{
 
 #tokenOptionsContainer>button,
 #notes-flyout button,
-#adjustments-flyout>div>button  {
+#adjustments-flyout>div>button,
+.token-image-actions>button {
     background: none;
     font-size: 10px;
     display: flex;
@@ -8924,6 +8934,18 @@ button span.onedrive-btn-status{
     height: 24px;
     color: #738694;
     font-family: Roboto,Open Sans,Helvetica,sans-serif;
+}
+#tokenOptionsContainer .token-image-actions {
+    display: flex;
+    gap: 4px;
+}
+#tokenOptionsContainer .token-image-actions .send-to {
+    flex: 1;
+}
+#tokenOptionsContainer .token-image-actions .view-token-images {
+    flex: 0 0 25px;
+    justify-content: center;
+    padding: 0;
 }
 #tokenOptionsContainer .menu-input {
     width: 45px;
@@ -8964,7 +8986,8 @@ button span.onedrive-btn-status{
 }
 #tokenOptionsContainer>button:hover,
 #notes-flyout button:hover,
-#adjustments-flyout>div>button:hover   {
+#adjustments-flyout>div>button:hover,
+.token-image-actions>button:hover {
     background-color: rgba(41, 128, 185);
     color: #ddd;
 }

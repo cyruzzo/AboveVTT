@@ -21,7 +21,24 @@ document.addEventListener('keydown', pcTemplateTabKey);
 Mousetrap.bind('c', function () {       //combat tracker
     $('#combat_button').click()
 });
+async function pop_up_selected_token_images(tokenIds = window.CURRENTLY_SELECTED_TOKENS) {
+	const tokens = (tokenIds || []).map(id => window.TOKEN_OBJECTS[id]).filter(Boolean);
+	if (tokens.length === 0) return;
 
+	await ensureTokenMonsterData(tokens);
+	const items = await Promise.all(tokens.map(getTokenPopupItem));
+
+	const popup = {
+		items: items.length > 1 ? items : items[0],
+		closeOnContentClick: true
+	};
+	if (items.length > 1) popup.gallery = { enabled: true };
+	$.magnificPopup.open(popup, 0);
+}
+window.pop_up_selected_token_images = pop_up_selected_token_images;
+Mousetrap.bind('i', function(){
+    pop_up_selected_token_images();
+})
 
 Mousetrap.bind('d', function () {       //draw menu
     $('#draw_button').click()
@@ -714,7 +731,11 @@ Mousetrap.bind('mod+a', function (e) {
         select_all_tokens();
     } 
 });
-
+Mousetrap.bind('mod+d', function (e) {    
+    e.preventDefault();
+    const selectOnlyDeadTokens = true;
+    select_all_tokens(selectOnlyDeadTokens);
+});
 
 Mousetrap.bind(['backspace', 'del'], function(e) {
     delete_selected_tokens();
