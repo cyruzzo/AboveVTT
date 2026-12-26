@@ -4304,8 +4304,8 @@ const forSelTokensAsync = async (callback) => {
 	return cnt;
 }
 
-function select_all_tokens() {
-	const cnt = forTokens((token) => token.isSelectable() && (token.selected = true));
+function select_all_tokens(selectOnlyDead = false) {
+	const cnt = forTokens((token) => token.isSelectable() && (!selectOnlyDead || (token.hp == 0 && token.maxHp > 0)) && (token.selected = true));
 	draw_selected_token_bounding_box();
 	return cnt;
 }

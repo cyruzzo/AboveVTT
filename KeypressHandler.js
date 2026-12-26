@@ -731,7 +731,11 @@ Mousetrap.bind('mod+a', function (e) {
         select_all_tokens();
     } 
 });
-
+Mousetrap.bind('mod+d', function (e) {    
+    e.preventDefault();
+    const selectOnlyDeadTokens = true;
+    select_all_tokens(selectOnlyDeadTokens);
+});
 
 Mousetrap.bind(['backspace', 'del'], function(e) {
     delete_selected_tokens();
