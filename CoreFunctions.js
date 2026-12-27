@@ -4294,7 +4294,12 @@ async function getTokenPopupItem(token) {
     ? await getAvttStorageUrl(token.options.imgsrc)
     : token.options.imgsrc;
   const video = token.options.videoToken == true || ['.mp4', '.webm', '.m4v'].some(extension => src.includes(extension));
-  if (video) return { src, type: 'iframe' };
+  if (video){
+    return {
+      src: `${window.EXTENSION_PATH}iframe.html?src=${encodeURIComponent(src).replace(/'/g, '%27')}`,
+      type: 'iframe'
+    };
+  } 
 
   if (typeof token.options.monster === 'number' && token.options.itemType === 'monster') {
     await ensureTokenMonsterData([token]);
