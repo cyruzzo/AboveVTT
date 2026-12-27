@@ -3399,6 +3399,10 @@ function init_help_menu() {
 							<dd>Popout selected token(s) statblocks. (Only works for statblocks that allow popout)</dd>
 						</dl>
 						<dl>
+							<dt>I</dt>
+							<dd>View selected token images/video</dd>
+						</dl>
+						<dl>
 							<dt>H</dt>
 							<dd>Hide/unhide selected tokens.</dd>
 						</dl>
@@ -3421,6 +3425,10 @@ function init_help_menu() {
 						<dl>
 							<dt>${getModKeyName()}+A with Select tool</dt>
 							<dd>Selects all tokens</dd>
+						</dl>
+						<dl>
+							<dt>${getModKeyName()}+D</dt>
+							<dd>Select all dead tokens. (Any token with 0 hp and max hp > 0)</dd>
 						</dl>
 						<dl>
 							<dt>${getModKeyName()}+A with Walls tool : edit points</dt>
