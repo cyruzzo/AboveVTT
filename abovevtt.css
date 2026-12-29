@@ -9808,10 +9808,14 @@ p .badge {
     }
 }
 
-.token img[src*='https://www.googleapis.com/drive/v3/files/1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn?alt=media&key=AIzaSyBcA_C2gXjTueKJY2iPbQbDvkZWrTzvs5I'] {
+.token img[src*='https://www.googleapis.com/drive/v3/files/1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn?alt=media&key=AIzaSyBcA_C2gXjTueKJY2iPbQbDvkZWrTzvs5I'],
+.token:has(div[src*='https://drive.google.com/thumbnail?id=1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn&sz=w3000']) {
     background:#ffffff80;
-    border-radius:20px !important;
-    border: var(--token-border-width) solid #000 !important;
+    border-radius:50% !important;
+    border: var(--token-border-width, 1px) solid #000 !important;
+}   
+#tokens .token.underDarkness:has(div[src*='https://drive.google.com/thumbnail?id=1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn&sz=w3000']) {
+    background:none;
 }
 
 .video-listing{
