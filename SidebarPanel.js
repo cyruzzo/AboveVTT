@@ -1621,19 +1621,20 @@ function build_sidebar_list_row(listItem) {
       listingImage = avttSidebarApplyThumbnailPrefix(listingImage);
     }
     if(listingImage?.includes != undefined && listingImage.includes('folder.svg')){
-    img = $(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 309.267 309.267" style="enable-background:new 0 0 309.267 309.267;" xml:space="preserve">
-        <g>
-          <path style="fill:${tokenCustomizations?.color ? `${tokenCustomizations?.color}` : listItem.color ? listItem.color : '#D0994B'};" d="M260.944,43.491H125.64c0,0-18.324-28.994-28.994-28.994H48.323c-10.67,0-19.329,8.65-19.329,19.329   v222.286c0,10.67,8.659,19.329,19.329,19.329h212.621c10.67,0,19.329-8.659,19.329-19.329V62.82   C280.273,52.15,271.614,43.491,260.944,43.491z"/>
-          <path style="fill:#E4E7E7;" d="M28.994,72.484h251.279v77.317H28.994V72.484z"/>
-          <path style="fill:${tokenCustomizations?.color ? tokenCustomizations?.color : listItem.color ? listItem.color : '#F4B459'};" d="M19.329,91.814h270.609c10.67,0,19.329,8.65,19.329,19.329l-19.329,164.298   c0,10.67-8.659,19.329-19.329,19.329H38.658c-10.67,0-19.329-8.659-19.329-19.329L0,111.143C0,100.463,8.659,91.814,19.329,91.814z   "/>
-        </g>
-    </svg>`)
-    }
-    else if (!isAvttBucketFile && (tokenCustomizations?.tokenOptions?.videoToken == true || ['.mp4', '.webm','.mkv'].some(d => listingImage?.includes(d)))){
-        img = $(`<video disableRemotePlayback muted src="" alt="${listItem.name} image" class="token-image video-listing" />`);   
-        video = true;
+      img = $(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" x="0px" y="0px" viewBox="0 0 309.267 309.267" style="enable-background:new 0 0 309.267 309.267;" xml:space="preserve">
+          <g>
+            <path style="fill:${tokenCustomizations?.color ? `${tokenCustomizations?.color}` : listItem.color ? listItem.color : '#D0994B'};" d="M260.944,43.491H125.64c0,0-18.324-28.994-28.994-28.994H48.323c-10.67,0-19.329,8.65-19.329,19.329   v222.286c0,10.67,8.659,19.329,19.329,19.329h212.621c10.67,0,19.329-8.659,19.329-19.329V62.82   C280.273,52.15,271.614,43.491,260.944,43.491z"/>
+            <path style="fill:#E4E7E7;" d="M28.994,72.484h251.279v77.317H28.994V72.484z"/>
+            <path style="fill:${tokenCustomizations?.color ? tokenCustomizations?.color : listItem.color ? listItem.color : '#F4B459'};" d="M19.329,91.814h270.609c10.67,0,19.329,8.65,19.329,19.329l-19.329,164.298   c0,10.67-8.659,19.329-19.329,19.329H38.658c-10.67,0-19.329-8.659-19.329-19.329L0,111.143C0,100.463,8.659,91.814,19.329,91.814z   "/>
+          </g>
+      </svg>`)
+    } else if(listingImage == 'lightbulb'){
+      img = $(`<div src='lightbulb' alt="${listItem.name} image" class="token-image lightbulb-listing" />`);
+    } else if (!isAvttBucketFile && (tokenCustomizations?.tokenOptions?.videoToken == true || ['.mp4', '.webm','.mkv'].some(d => listingImage?.includes(d)))){
+      img = $(`<video disableRemotePlayback muted src="" alt="${listItem.name} image" class="token-image video-listing" />`);   
+      video = true;
     } else{
-        img = $(`<img src="" alt="${listItem.name} image" class="token-image" />`);
+      img = $(`<img src="" alt="${listItem.name} image" class="token-image" />`);
     }
     updateImgSrc(listingImage, img, video, false);
     imgHolder.append(img);

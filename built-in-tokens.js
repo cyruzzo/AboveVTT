@@ -43,6 +43,13 @@ const builtInTokens = [
     "square": true
   },
   {
+    "name": "Lightbulb",
+    "folderPath": "/Overlays",
+    "image": "lightbulb",
+    "disableborder": true,
+    "square": true
+  },
+  {
     "name": "Nebula",
     "folderPath": "/Overlays",
     "image": "https://drive.google.com/file/d/1AeoKU444D3DrtjebegH0yRXNolrqw89K/view?usp=sharing",
