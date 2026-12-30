@@ -9808,11 +9808,33 @@ p .badge {
     }
 }
 
-.token img[src*='https://www.googleapis.com/drive/v3/files/1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn?alt=media&key=AIzaSyBcA_C2gXjTueKJY2iPbQbDvkZWrTzvs5I'] {
-    background:#ffffff80;
-    border-radius:20px !important;
-    border: var(--token-border-width) solid #000 !important;
+.token div[src*='lightbulb'] {
+    container-type: size;
 }
+.token div[src*='lightbulb']:before {
+    background:#000;
+    border-radius:50% !important;
+    border: var(--token-border-width, 1px) solid #ff0000 !important;
+    position: absolute;
+    content:'';
+    width: 100%;
+    height: 100%;
+} 
+.token div[src*='lightbulb']:after {
+    content:"\e0f0";
+    font-family: "Material Symbols Outlined", sans-serif !important;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+    color:#FFF;
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    line-height: 1;
+    white-space: nowrap;
+    font-size: max(100cqi, 100cqb);
+    width: 100%;
+    height: 100%;
+} 
+
 
 .video-listing{
     width: 38px;

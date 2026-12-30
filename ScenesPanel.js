@@ -243,7 +243,7 @@ function create_full_scene_from_uvtt(data, url, doorType, doorHidden){ //this se
 			if((DataFile.line_of_sight[i][j-1].y) < mapOriginY && (DataFile.line_of_sight[i][j].y) < mapOriginY){
 				continue;
 			}
-			if((DataFile.line_of_sight[i][j-1].x) > mapOriginX+mapSizeX && (DataFile.line_of_sight[i][j-1].x) > mapOriginX + mapSizeX){
+			if((DataFile.line_of_sight[i][j-1].x) > mapOriginX+mapSizeX && (DataFile.line_of_sight[i][j].x) > mapOriginX + mapSizeX){
 				continue;
 			}
 			if((DataFile.line_of_sight[i][j-1].y) > mapOriginY+mapSizeY && (DataFile.line_of_sight[i][j].y) > mapOriginY + mapSizeY){
@@ -295,7 +295,7 @@ function create_full_scene_from_uvtt(data, url, doorType, doorHidden){ //this se
 	        g = parseInt(hex.slice(3, 5), 16),
 	        b = parseInt(hex.slice(5, 7), 16);
 
-	    if (alpha) {
+	    if (!isNaN(alpha)) {
 	        return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
 	    } else {
 	        return "rgb(" + r + ", " + g + ", " + b + ")";
@@ -327,11 +327,11 @@ function create_full_scene_from_uvtt(data, url, doorType, doorHidden){ //this se
 		let lightColor = hexToRGB(clippedColor, intensity);
 		let options = {
 			...default_options(),
-			imgsrc : `https://www.googleapis.com/drive/v3/files/1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn?alt=media&key=AIzaSyBcA_C2gXjTueKJY2iPbQbDvkZWrTzvs5I`,
+			imgsrc : `lightbulb`,
 			hidden : true,
 			tokenStyleSelect : 'definitelyNotAToken',
 			light1 : {
-				feet:  `${DataFile.lights[i].range * parseInt(window.CURRENT_SCENE_DATA.fpsq)}`,
+				feet:  `${DataFile.lights[i].range * 5}`, // default to 5ft per square for UVTT files, maybe add an option on creation for different sizes later (can always be editted after initial creation anyway)
 				color: lightColor
 			},
 			light2 : {
