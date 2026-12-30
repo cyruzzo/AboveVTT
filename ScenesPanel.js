@@ -327,7 +327,7 @@ function create_full_scene_from_uvtt(data, url, doorType, doorHidden){ //this se
 		let lightColor = hexToRGB(clippedColor, intensity);
 		let options = {
 			...default_options(),
-			imgsrc : `https://www.googleapis.com/drive/v3/files/1_QnkvmGct2dzeu-pBO9ofT-828pWvCcn?alt=media&key=AIzaSyBcA_C2gXjTueKJY2iPbQbDvkZWrTzvs5I`,
+			imgsrc : `lightbulb`,
 			hidden : true,
 			tokenStyleSelect : 'definitelyNotAToken',
 			light1 : {
