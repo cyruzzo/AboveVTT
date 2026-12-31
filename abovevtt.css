@@ -9809,15 +9809,13 @@ p .badge {
 }
 
 .token div[src='lightbulb'],
-div[src='lightbulb'].token-image {
+div[src='lightbulb'].token-image,
+#token_map_items .token[data-notatoken]>.token-image[src='lightbulb'] {
     container-type: size;
-    --lightbulb-border-width: var(--token-border-width, 1px);
-    background:
-        radial-gradient(circle closest-side, #000 0 calc(100% - var(--lightbulb-border-width)), transparent calc(100% - var(--lightbulb-border-width)) 100%),
-        radial-gradient(circle closest-side, transparent 0 calc(100% - var(--lightbulb-border-width)), var(--token-border-color, #FF0000) calc(100% - var(--lightbulb-border-width)) 100%),
-        radial-gradient(circle closest-side, #FF0000 0 100%, transparent 100%) !important;
-    border: 0 !important; 
-    border-radius: 50%;
+    background: linear-gradient(#060b04, #060b04) padding-box, #ea2524 border-box !important;
+    border: var(--zoom-border-width, var(--token-border-width, 1px)) solid var(--token-border-color, #ea2524) !important;
+    border-radius: 50% !important;
+    box-sizing: border-box;
 }
 div[src='lightbulb'].token-image.lightbulb-listing{
     object-fit: contain;
@@ -9827,11 +9825,6 @@ div[src='lightbulb'].token-image.lightbulb-listing{
 }
 
 #token_map_items .token[data-notatoken]>.token-image[src='lightbulb'] {
-    --lightbulb-border-width: var(--zoom-border-width, 1px);
-    background: linear-gradient(#000, #000) padding-box, #FF0000 border-box !important;
-    border-radius: 50% !important;
-    border: var(--lightbulb-border-width, 1px) solid var(--token-border-color, #FF0000) !important;
-    box-sizing: border-box;
     width: var(--token-width) !important;
     height: var(--token-width) !important;
     min-width: var(--token-width) !important;
