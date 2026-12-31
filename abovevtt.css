@@ -9816,7 +9816,8 @@ div[src='lightbulb'].token-image {
         radial-gradient(circle closest-side, #000 0 calc(100% - var(--lightbulb-border-width)), transparent calc(100% - var(--lightbulb-border-width)) 100%),
         radial-gradient(circle closest-side, transparent 0 calc(100% - var(--lightbulb-border-width)), var(--token-border-color, #FF0000) calc(100% - var(--lightbulb-border-width)) 100%),
         radial-gradient(circle closest-side, #FF0000 0 100%, transparent 100%) !important;
-    border: 0 !important;
+    border: 0 !important; 
+    border-radius: 50%;
 }
 div[src='lightbulb'].token-image.lightbulb-listing{
     object-fit: contain;
