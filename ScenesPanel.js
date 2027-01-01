@@ -1967,7 +1967,7 @@ function init_scenes_panel() {
 		window.MB.sendMessage("custom/myVTT/campaignData", data);
 	});
 	scenesPanel.header.find('.expand-collapse-wrapper').prepend(hideMapFromPlayers);
-	let sceneSortButton = $(`<button class="token-row-button scene-sort-button" title=""></button>`);
+	let sceneSortButton = $(`<button class="token-row-button scene-sort-button" title="" style='padding: 0px;'></button>`);
 	const updateSceneSortButton = () => {
 		const sortButtonDetails = {
 			az: {
@@ -2279,7 +2279,7 @@ async function redraw_scene_list(searchTerm) {
 				if (folder.length > 0) {
 					folder.append(row);
 				} else {
-					$(`#scenesFolder`).append(row);
+					list.children(".folder-item-list").append(row);
 					console.warn("Could not find a folder to append folder item to - appending to root folder", item);
 				}
 				resolve();
@@ -2398,7 +2398,7 @@ async function redraw_scene_list(searchTerm) {
 				if (folder.length > 0) {
 					folder.append(row);
 				} else {
-					$(`#scenesFolder`).append(row);
+					list.children(".folder-item-list").append(row);
 					console.warn("Could not find a folder to append scene item to - appending to root folder", item);
 				}
 				resolve();

@@ -3449,12 +3449,12 @@ function init_help_menu() {
 						</dl>
 
 						<dl>
-							<dt>${getModKeyName()}+click scenes/tokens while reordering (DM only)</dt>
-							<dd>While reordering the scenes listing or token listing this will add/remove scenes to multi-selection</dd>
+							<dt>${getModKeyName()}+click scenes/folders/tokens while reordering (DM only)</dt>
+							<dd>This adds/removes scenes and folders to the selection group in the scene listing, and tokens in the token listing.</dd>
 						</dl>
 						<dl>
-							<dt>${getShiftKeyName()}+click scenes/tokens while reordering (DM only)</dt>
-							<dd>While reordering the scenes listing this will add scenes between clicked scene and other selected scenes in the same folder to multi-selection</dd>
+							<dt>${getShiftKeyName()}+click scenes/folders while reordering (DM only)</dt>
+							<dd>In the scenes listing, this adds the rows between the clicked item and another selected item in the same folder to the selection group.</dd>
 						</dl>
 						<dl>
 							<dt>UP/DOWN arrows</dt>
