@@ -1232,10 +1232,71 @@ class MessageBroker {
 			
 			let isVideoEqual = window.CURRENT_SCENE_DATA.player_map_is_video == msg.data.player_map_is_video && window.CURRENT_SCENE_DATA.dm_map_is_video == msg.data.dm_map_is_video
 
-			let isSameScaleAndMaps = isCurrentScene && scaleFactorEqual && hppsEqual && vppsEqual && fpsqEqual && isVideoEqual && ((window.DM && dmMapEqual && dmMapToggleEqual) || (!window.DM && playerMapEqual))
-			
+			const isSameScaleSettings = scaleFactorEqual && hppsEqual && vppsEqual && fpsqEqual;
+
+			const isSameScaleAndMaps = isCurrentScene && isSameScaleSettings && isVideoEqual && ((window.DM && dmMapEqual && dmMapToggleEqual) || (!window.DM && playerMapEqual))
+
 			const isSameTokenLight = window.CURRENT_SCENE_DATA.disableSceneVision == msg.data.disableSceneVision;																		
-			
+
+
+			let hasSameMapDimensions = false;
+			let sameDimensionMapUrl = "";
+			let sameDimensionMapIsVideo = false;
+			if(isCurrentScene && isSameScaleSettings && !forceRefresh && !isSameScaleAndMaps){
+				const data = msg.data;
+				const useDmMap = window.DM && data.dm_map_usable == "1" && data.dm_map;
+				const newMap = useDmMap ? data.dm_map : data.player_map;
+				const newMapIsYoutube = newMap?.includes("youtube.com") || newMap?.includes("youtu.be");
+				const newMapIsVideo = newMapIsYoutube || (useDmMap
+					? data.dm_map_is_video == "1"
+					: data.player_map_is_video == "1" || data.is_video === true || data.is_video == "1");
+				const currentIsVideo = $("#scene_map_container").hasClass("video");
+				const currentMap = $("#scene_map")[0];
+				if(newMap && data.UVTTFile != 1 && newMapIsVideo == currentIsVideo && currentMap){
+					if(newMapIsVideo){
+						let newMapWidth = Number(data.width);
+						let newMapHeight = Number(data.height);
+						if(newMapIsYoutube && data.width == null){
+							newMapWidth = 1920;
+							newMapHeight = 1080;
+						}
+						const currentConversion = Number(window.CURRENT_SCENE_DATA.conversion) || 1;
+						const currentWidth = $(currentMap).width() / currentConversion;
+						const currentHeight = $(currentMap).height() / currentConversion;
+						hasSameMapDimensions = newMapWidth > 0 && newMapHeight > 0 &&
+							newMapWidth === currentWidth && newMapHeight === currentHeight;
+						if(hasSameMapDimensions){
+							sameDimensionMapUrl = newMap;
+							sameDimensionMapIsVideo = true;
+						}
+					}
+					else if(currentMap.naturalWidth && currentMap.naturalHeight){
+						let newMapUrl = newMap;
+						try{
+							if(newMapUrl.startsWith("above-bucket-not-a-url")){
+								newMapUrl = await getAvttStorageUrl(newMapUrl, true);
+							} else{
+								newMapUrl = await getGoogleDriveAPILink(newMapUrl);
+							}
+							const newMapDimensions = await new Promise(resolve => {
+								const image = new Image();
+								image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+								image.onerror = () => resolve(null);
+								image.src = newMapUrl;
+							});
+							hasSameMapDimensions = newMapDimensions?.width === currentMap.naturalWidth &&
+								newMapDimensions?.height === currentMap.naturalHeight;
+							if(hasSameMapDimensions){
+								sameDimensionMapUrl = newMapUrl;
+							}
+						}
+						catch(error){
+							console.warn("Unable to compare incoming map dimensions; performing a full scene refresh.", error);
+						}
+					}
+				}
+			}
+
 			if(!isCurrentScene){
 				add_zoom_to_storage();
 			}
@@ -1283,6 +1344,16 @@ class MessageBroker {
 				
 				if(!window.DM || window.SelectedTokenVision)
 					check_token_visibility();
+			}
+			else if(isCurrentScene && isSameScaleSettings && !forceRefresh && hasSameMapDimensions){
+				const data = msg.data;
+				window.CURRENT_SCENE_DATA = data;
+				const isVideo = sameDimensionMapIsVideo ? "1" : data.is_video;
+				load_scenemap(sameDimensionMapUrl, isVideo, data.width, data.height, data.UVTTFile, async function() {
+					delete window.LOADING;
+					window.MB.loadNextScene();
+					remove_loading_overlay();
+				}, false);
 			}
 			else{
 				window.DRAWINGS = [];
