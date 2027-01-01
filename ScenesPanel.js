@@ -1937,6 +1937,8 @@ async function build_scene_data_payload(parentId, fullPath, sceneName = "New Sce
 function init_scenes_panel() {
 	noisy_log("init_scenes_panel");
 
+	const savedSceneSortMode = localStorage.getItem(`AVTT_SCENE_SORT_MODE_${window.gameId}`);
+	window.SCENE_SORT_MODE = ["az", "za", "custom"].includes(savedSceneSortMode) ? savedSceneSortMode : "az";
 	scenesPanel.updateHeader("Scenes");
 	add_expand_collapse_buttons_to_header(scenesPanel);
 	let favoriteButton = $(`<button class="token-row-button favorites-button ${window.FAVORITE_SCENE_FILTER == 1 ? 'active' : ''}" title="Display Favorites"><span class="material-icons"><span class="material-symbols-outlined">star</span></span></button>`);
@@ -1965,6 +1967,47 @@ function init_scenes_panel() {
 		window.MB.sendMessage("custom/myVTT/campaignData", data);
 	});
 	scenesPanel.header.find('.expand-collapse-wrapper').prepend(hideMapFromPlayers);
+	let sceneSortButton = $(`<button class="token-row-button scene-sort-button" title=""></button>`);
+	const updateSceneSortButton = () => {
+		const sortButtonDetails = {
+			az: {
+				title: "Scene sort: A-Z",
+				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
+					<text x="2" y="13" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">A</text>
+					<text x="2" y="27" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">Z</text>
+					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+				</svg>`
+			},
+			za: {
+				title: "Scene sort: Z-A",
+				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
+					<text x="2" y="13" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">Z</text>
+					<text x="2" y="27" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">A</text>
+					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+				</svg>`
+			},
+			custom: {
+				title: "Scene sort: Custom",
+				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
+					<path d="M8 5v22m-5-5 5 5 5-5M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+					<path d="M18 7h11M18 14h7M18 21h11M18 28h7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
+				</svg>`
+			}
+		}[window.SCENE_SORT_MODE];
+		sceneSortButton.attr("title", sortButtonDetails.title);
+		sceneSortButton.html(sortButtonDetails.icon);
+	};
+	updateSceneSortButton();
+	sceneSortButton.on("click", function () {
+		const modes = ["az", "za", "custom"];
+		const currentModeIndex = modes.indexOf(window.SCENE_SORT_MODE);
+		window.SCENE_SORT_MODE = modes[(currentModeIndex + 1) % modes.length];
+		localStorage.setItem(`AVTT_SCENE_SORT_MODE_${window.gameId}`, window.SCENE_SORT_MODE);
+		updateSceneSortButton();
+		const searchTerm = scenesPanel.header.find("input[name='scene-search']").val() || "";
+		redraw_scene_list(searchTerm).catch(showError);
+	});
+	scenesPanel.header.find('.expand-collapse-wrapper').prepend(sceneSortButton);
 	let searchInput = $(`<input name="scene-search" type="search" style="width:96%;margin:2%" placeholder="search scenes">`);
 	searchInput.off("input").on("input", mydebounce(() => {
 		let textValue = scenesPanel.header.find("input[name='scene-search']").val();
@@ -1977,11 +2020,33 @@ function init_scenes_panel() {
 	});
 
 	let reorderButton = $(`<button class="token-row-button reorder-button" title="Reorder Scenes"><span class="material-icons">reorder</span></button>`);
+	let customReorderSearchTerm = "";
 	reorderButton.on("click", function (clickEvent) {
 		if ($(clickEvent.currentTarget).hasClass("active")) {
 			disable_draggable_change_folder();
+			save_pending_custom_scene_order()
+				.catch(showError)
+				.then(() => {
+					if (window.SCENE_SORT_MODE === "custom") {
+						scenesPanel.header.find("input[name='scene-search']").val(customReorderSearchTerm);
+						redraw_scene_list(customReorderSearchTerm).catch(showError);
+					}
+				});
+		} else if (window.SCENE_SORT_MODE === "custom") {
+			const searchInput = scenesPanel.header.find("input[name='scene-search']");
+			customReorderSearchTerm = searchInput.val() || "";
+			searchInput.val("");
+			const favoriteFilter = window.FAVORITE_SCENE_FILTER;
+			window.FAVORITE_SCENE_FILTER = 0;
+			redraw_scene_list("").then(() => {
+				window.FAVORITE_SCENE_FILTER = favoriteFilter;
+				enable_draggable_change_folder(ItemType.Scene).catch(showError);
+			}).catch(error => {
+				window.FAVORITE_SCENE_FILTER = favoriteFilter;
+				showError(error);
+			});
 		} else {
-			enable_draggable_change_folder(ItemType.Scene);
+			enable_draggable_change_folder(ItemType.Scene).catch(showError);
 		}
 	});
 
@@ -2060,6 +2125,28 @@ function rebuild_scene_items_list() {
 
 	update_token_folders_remembered_state();
 
+}
+
+function compare_scene_custom_order(lhs, rhs) {
+	if (lhs.parentId === rhs.parentId) {
+		const sceneOrder = window.PENDING_SCENE_CUSTOM_ORDER || window.AVTT_CAMPAIGN_INFO?.sceneCustomOrder;
+		const parentOrder = sceneOrder?.[lhs.parentId];
+		if (Array.isArray(parentOrder)) {
+			const lhsIndex = parentOrder.indexOf(lhs.id);
+			const rhsIndex = parentOrder.indexOf(rhs.id);
+			if (lhsIndex >= 0 && rhsIndex >= 0 && lhsIndex !== rhsIndex) {
+				return lhsIndex - rhsIndex;
+			}
+			if ((lhsIndex >= 0) !== (rhsIndex >= 0)) {
+				return lhsIndex >= 0 ? -1 : 1;
+			}
+		}
+	}
+	const lhsName = lhs.name.toLowerCase();
+	const rhsName = rhs.name.toLowerCase();
+	if (lhsName < rhsName) { return -1; }
+	if (lhsName > rhsName) { return 1; }
+	return 0;
 }
 
 async function migrate_scene_folders() {
@@ -2320,6 +2407,18 @@ async function redraw_scene_list(searchTerm) {
 
 	await Promise.all(promises);
 
+	if (window.SCENE_SORT_MODE === "custom") {
+		scenesPanel.body.find(".folder-item-list").each(function () {
+			const folderList = $(this);
+			const orderedRows = folderList.children(".sidebar-list-item-row").get()
+				.sort((lhs, rhs) => compare_scene_custom_order(
+					find_sidebar_list_item($(lhs)),
+					find_sidebar_list_item($(rhs))
+				));
+			folderList.append(orderedRows);
+		});
+	}
+
 	if (nameFilter.length > 0) {
 		// auto expand all folders so we see all the search results
 		let allFolders = scenesPanel.body.find(".folder");
@@ -2337,7 +2436,11 @@ async function redraw_scene_list(searchTerm) {
 	if($('.scenes-panel-add-buttons-wrapper button.reorder-button.active').length>0)
        enable_draggable_change_folder(ItemType.Scene)
 
-	scenesPanel.body.find(".sidebar-list-item-row:not(.favorite):not(:has(.favorite))").css("display", window.FAVORITE_SCENE_FILTER == 1 ? "none" : "");
+	if (window.SCENE_SORT_MODE === "custom" && window.reorderState === ItemType.Scene) {
+		scenesPanel.body.find(".sidebar-list-item-row").css("display", "");
+	} else {
+		scenesPanel.body.find(".sidebar-list-item-row:not(.favorite):not(:has(.favorite))").css("display", window.FAVORITE_SCENE_FILTER == 1 ? "none" : "");
+	}
 	scenesPanel.body.find(".sidebar-list-item-row.favorite.folder > .sidebar-list-item-row").css("display", "");
 	
 }
