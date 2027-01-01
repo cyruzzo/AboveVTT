@@ -823,12 +823,26 @@ class SidebarListItem {
   }
 
   /**
-   * A comparator for sorting by folder, then alphabetically.
+   * A comparator for sorting sidebar items.
    * @param lhs {SidebarListItem}
    * @param rhs {SidebarListItem}
    * @returns {number}
    */
   static sortComparator(lhs, rhs) {
+    const lhsIsSceneItem = lhs.isTypeScene() || lhs.isTypeSceneFolder();
+    const rhsIsSceneItem = rhs.isTypeScene() || rhs.isTypeSceneFolder();
+    if (lhsIsSceneItem && rhsIsSceneItem) {
+      const sortMode = window.SCENE_SORT_MODE || "az";
+      if (sortMode !== "custom" && lhs.isTypeSceneFolder() !== rhs.isTypeSceneFolder()) {
+        return lhs.isTypeSceneFolder() ? -1 : 1;
+      }
+      const lhsName = lhs.name.toLowerCase();
+      const rhsName = rhs.name.toLowerCase();
+      if (lhsName < rhsName) { return sortMode === "za" ? 1 : -1; }
+      if (lhsName > rhsName) { return sortMode === "za" ? -1 : 1; }
+      return 0;
+    }
+
     // always folders before tokens
     if (lhs.isTypeFolder() && !rhs.isTypeFolder()) { return -1; }
     if (!lhs.isTypeFolder() && rhs.isTypeFolder()) { return 1; }
@@ -2147,6 +2161,33 @@ function build_sidebar_list_row(listItem) {
   return row;
 }
 
+function remove_nested_scene_reorder_selections(clickedRow, clickedItem) {
+  const clickedIsFolder = clickedItem.isTypeSceneFolder();
+  scenesPanel.body.find(".sidebar-list-item-row.selected").each(function () {
+    if (this === clickedRow[0]) {
+      return;
+    }
+    const selectedItem = find_sidebar_list_item($(this));
+    if (!selectedItem) {
+      return;
+    }
+    if ((selectedItem.isTypeSceneFolder() && is_scene_folder_descendant(selectedItem.id, clickedItem.id))
+      || (clickedIsFolder && is_scene_folder_descendant(clickedItem.id, selectedItem.id))) {
+      $(this).removeClass("selected");
+    }
+  });
+}
+
+function toggle_scene_reorder_selection(clickedRow, clickedItem) {
+  if (clickedRow.hasClass("selected")) {
+    clickedRow.removeClass("selected");
+    return;
+  }
+
+  clickedRow.addClass("selected");
+  remove_nested_scene_reorder_selections(clickedRow, clickedItem);
+}
+
 /**
  * When a row in the sidebar is clicked, this handles that click based on the item represented byt the row. Not all item types are clickable.
  * This should only be called with someElement.on("click", did_click_row);
@@ -2168,7 +2209,11 @@ function did_click_row(clickEvent) {
     case ItemType.MyToken:
     case ItemType.PC:
       if (ctrlHeld && rowId != undefined) {
-        clickedRow.toggleClass('selected');
+        if (clickedItem.isTypeScene() && window.reorderState === ItemType.Scene) {
+          toggle_scene_reorder_selection(clickedRow, clickedItem);
+        } else {
+          clickedRow.toggleClass('selected');
+        }
       }
       else if (shiftHeld && rowId != undefined) {
         if ($('.list-item-identifier.selected.selected').length > 0) {
@@ -2179,6 +2224,9 @@ function did_click_row(clickEvent) {
             const nextRows = clickedRow.prevUntil('.selected').addBack();
             nextRows.toggleClass('selected', true);
           }
+        }
+        if (window.reorderState === ItemType.Scene && clickedRow.hasClass("selected")) {
+          remove_nested_scene_reorder_selections(clickedRow, clickedItem);
         }
       }
       else if(window.reorderState == clickedItem.type){
@@ -2210,6 +2258,23 @@ function did_click_row(clickEvent) {
       break;
     case ItemType.Encounter:
     case ItemType.Folder:
+      if (clickedItem.isTypeSceneFolder() && window.reorderState === ItemType.Scene && ctrlHeld && rowId != undefined) {
+        toggle_scene_reorder_selection(clickedRow, clickedItem);
+        break;
+      }
+      if (clickedItem.isTypeSceneFolder() && window.reorderState === ItemType.Scene && shiftHeld && rowId != undefined) {
+        if (scenesPanel.body.find(".list-item-identifier.selected").length > 0) {
+          if (clickedRow.nextAll(".selected").length > 0) {
+            clickedRow.nextUntil(".selected").addBack().toggleClass("selected", true);
+          } else if (clickedRow.prevAll(".selected").length > 0) {
+            clickedRow.prevUntil(".selected").addBack().toggleClass("selected", true);
+          }
+        }
+        if (clickedRow.hasClass("selected")) {
+          remove_nested_scene_reorder_selections(clickedRow, clickedItem);
+        }
+        break;
+      }
       if (clickedRow.hasClass("collapsed")) {
         clickedRow.removeClass("collapsed");
         clickedItem.collapsed = false;
@@ -3984,6 +4049,12 @@ function  disable_draggable_change_folder(skipHide=false) {
           scenesPanel.body.droppable("destroy");
         } catch (e) {} // don't care if it fails, just try
 
+        scenesPanel.body.find(".folder-item-list").each(function () {
+          const folderList = $(this);
+          if (folderList.sortable("instance")) {
+            folderList.sortable("destroy");
+          }
+        });
         scenesPanel.body.find('.list-item-identifier.selected').toggleClass('selected', false)
     }
   }
@@ -4032,6 +4103,100 @@ function add_expand_collapse_buttons_to_header(sidebarPanel, addHideButton=false
   buttonWrapper.append(collapseAll);
 }
 
+function is_scene_folder_descendant(folderId, possibleDescendantId) {
+  let parentId = possibleDescendantId;
+  while (parentId && parentId !== RootFolder.Scenes.id) {
+    if (parentId === folderId) {
+      return true;
+    }
+    const parent = window.ScenesHandler.scenes.find(scene => scene.id === parentId);
+    if (!parent) {
+      break;
+    }
+    parentId = parent.parentId;
+  }
+  return false;
+}
+
+async function persist_custom_scene_order() {
+  const sceneCustomOrder = {
+    ...(window.PENDING_SCENE_CUSTOM_ORDER || window.AVTT_CAMPAIGN_INFO?.sceneCustomOrder || {})
+  };
+  const changedSceneIndexes = new Set();
+  let orderChanged = false;
+  scenesPanel.body.find(".folder-item-list").each(function () {
+    const folderList = $(this);
+    const parentRow = folderList.parent();
+    const parentId = parentRow.attr("data-scene-id") || parentRow.attr("data-id") || RootFolder.Scenes.id;
+    const itemIds = [];
+    folderList.children(".sidebar-list-item-row").each(function () {
+      const item = find_sidebar_list_item($(this));
+      if (!item) {
+        return;
+      }
+      itemIds.push(item.id);
+      const sceneIndex = window.ScenesHandler.scenes.findIndex(scene => scene.id === item?.id);
+      if (sceneIndex < 0) {
+        return;
+      }
+      const scene = window.ScenesHandler.scenes[sceneIndex];
+      if (scene.parentId !== parentId) {
+        scene.parentId = parentId;
+        changedSceneIndexes.add(sceneIndex);
+      }
+    });
+
+    const existingOrder = sceneCustomOrder[parentId];
+    const hasSameOrder = Array.isArray(existingOrder)
+      ? existingOrder.length === itemIds.length && existingOrder.every((id, index) => id === itemIds[index])
+      : itemIds.length === 0;
+    if (!hasSameOrder) {
+      sceneCustomOrder[parentId] = itemIds;
+      orderChanged = true;
+    }
+  });
+
+  if (orderChanged) {
+    window.PENDING_SCENE_CUSTOM_ORDER = sceneCustomOrder;
+  }
+  await Promise.all(Array.from(changedSceneIndexes, sceneIndex => window.ScenesHandler.persist_scene(sceneIndex)));
+  rebuild_scene_items_list();
+}
+
+function scene_custom_order_maps_equal(lhs, rhs) {
+  const parentIds = new Set([...Object.keys(lhs || {}), ...Object.keys(rhs || {})]);
+  return Array.from(parentIds).every(parentId => {
+    const lhsOrder = lhs?.[parentId] || [];
+    const rhsOrder = rhs?.[parentId] || [];
+    return Array.isArray(lhsOrder)
+      && Array.isArray(rhsOrder)
+      && lhsOrder.length === rhsOrder.length
+      && lhsOrder.every((id, index) => id === rhsOrder[index]);
+  });
+}
+
+async function save_pending_custom_scene_order() {
+  const pendingOrder = window.PENDING_SCENE_CUSTOM_ORDER;
+  if (!pendingOrder) {
+    return;
+  }
+
+  const currentOrder = window.AVTT_CAMPAIGN_INFO?.sceneCustomOrder || {};
+  if (scene_custom_order_maps_equal(pendingOrder, currentOrder)) {
+    delete window.PENDING_SCENE_CUSTOM_ORDER;
+    return;
+  }
+
+  const campaignData = {
+    ...window.AVTT_CAMPAIGN_INFO,
+    sceneCustomOrder: pendingOrder
+  };
+  await AboveApi.setCampaignData(campaignData);
+  window.AVTT_CAMPAIGN_INFO = campaignData;
+  window.MB.sendMessage("custom/myVTT/campaignData", campaignData);
+  delete window.PENDING_SCENE_CUSTOM_ORDER;
+}
+
 /**
  * allows you to drag items from one folder to another
  * @param listItemType {string} ItemType.MyTokens || ItemType.Scene
@@ -4052,7 +4217,20 @@ async function enable_draggable_change_folder(listItemType) {
       let selectedItems = $(`.list-item-identifier.selected`)
 
       let droppedFolder = $(dropEvent.target);
-      if (droppedFolder.hasClass("sidebar-panel-body") || droppedFolder.attr("id") === RootFolder.Scenes.id) {
+      const droppedOnSceneRoot = droppedFolder.hasClass("sidebar-panel-body") || droppedFolder.attr("id") === RootFolder.Scenes.id;
+      const folderItem = droppedOnSceneRoot ? undefined : find_sidebar_list_item(droppedFolder);
+      if (window.reorderState === ItemType.Scene) {
+        const destinationParentId = droppedOnSceneRoot ? RootFolder.Scenes.id : folderItem?.id;
+        const invalidFolderDrop = selectedItems.toArray().some(selectedRow => {
+          const item = find_sidebar_list_item($(selectedRow));
+          return item?.isTypeSceneFolder() && is_scene_folder_descendant(item.id, destinationParentId);
+        });
+        if (invalidFolderDrop) {
+          showError(new Error("A scene folder cannot be moved into itself or one of its subfolders."));
+          return;
+        }
+      }
+      if (droppedOnSceneRoot) {
         // they dropped it on the header so find the root folder
         if (window.reorderState === ItemType.Scene) {
           for(let i=0; i<selectedItems.length; i++){
@@ -4084,7 +4262,6 @@ async function enable_draggable_change_folder(listItemType) {
           console.warn("Unable to reorder item by dropping it on the body", window.reorderState, draggedItem);
         }
       } else {
-        let folderItem = find_sidebar_list_item(droppedFolder);
         noisy_log("enable_draggable_change_folder dropped", draggedItem, folderItem);
         
         for(let i=0; i<selectedItems.length; i++){
@@ -4174,12 +4351,84 @@ async function enable_draggable_change_folder(listItemType) {
     case ItemType.Scene:
       scenesPanel.header.find(".token-row-button").hide();
       scenesPanel.header.find(".scenes-panel-add-buttons-wrapper input").hide();
-      scenesPanel.header.find(".scenes-panel-add-buttons-wrapper .reorder-explanation").show();
+      scenesPanel.header.find(".scenes-panel-add-buttons-wrapper .reorder-explanation")
+        .text(window.SCENE_SORT_MODE === "custom"
+          ? "Ctrl-select items, then drag to reorder or move between folders"
+          : "Ctrl-select scenes/folders, then drag to move them between folders")
+        .show();
       scenesPanel.header.find(".reorder-button").show();
       scenesPanel.header.find(".reorder-button").addClass("active");
       scenesPanel.body.find(".token-row-gear").hide();
       scenesPanel.body.find(".token-row-button").hide();
       scenesPanel.body.addClass("folder").addClass("not-collapsible"); // we want the root to act like a folder, but we don't want to allow it to collapse
+
+      if (window.SCENE_SORT_MODE === "custom") {
+        scenesPanel.body.find(".folder-item-list").each(function () {
+          const folderList = $(this);
+          if (folderList.sortable("instance")) {
+            folderList.sortable("destroy");
+          }
+        });
+        scenesPanel.body.find(".folder-item-list").sortable({
+          connectWith: "#scenes-panel .folder-item-list",
+          items: "> .sidebar-list-item-row",
+          cancel: ".token-row-button, .token-row-gear",
+          distance: 10,
+          forcePlaceholderSize: true,
+          tolerance: "pointer",
+          start: function (event, ui) {
+            const parentRow = ui.item.parent().parent();
+            ui.item.data("avtt-original-parent-id", parentRow.attr("data-scene-id") || parentRow.attr("data-id"));
+            ui.item.data("avtt-original-index", ui.item.index());
+            let selectedSceneRows = scenesPanel.body.find(".sidebar-list-item-row.selected").filter(function () {
+              const item = find_sidebar_list_item($(this));
+              return item && (item.isTypeScene() || item.isTypeSceneFolder());
+            }).toArray();
+            if (!ui.item.hasClass("selected") || selectedSceneRows.length < 2) {
+              selectedSceneRows = [ui.item[0]];
+            }
+            ui.item.data("avtt-sort-group-rows", selectedSceneRows);
+          },
+          receive: function (event, ui) {
+            const destinationParentId = $(this).parent().attr("data-scene-id") || $(this).parent().attr("data-id");
+            const groupRows = ui.item.data("avtt-sort-group-rows") || [ui.item[0]];
+            const invalidFolderDrop = groupRows.some(row => {
+              const item = find_sidebar_list_item($(row));
+              return item?.isTypeSceneFolder() && is_scene_folder_descendant(item.id, destinationParentId);
+            });
+            if (invalidFolderDrop) {
+              $(this).sortable("cancel");
+            }
+          },
+          stop: function (event, ui) {
+            const groupRows = ui.item.data("avtt-sort-group-rows") || [ui.item[0]];
+            if (groupRows.length > 1) {
+              const destinationList = ui.item.parent();
+              const groupRowSet = new Set(groupRows);
+              const insertionIndex = ui.item.prevAll(".sidebar-list-item-row").filter(function () {
+                return !groupRowSet.has(this);
+              }).length;
+              groupRows.forEach(row => $(row).detach());
+              const remainingRows = destinationList.children(".sidebar-list-item-row");
+              const anchor = remainingRows.eq(insertionIndex);
+              if (anchor.length > 0) {
+                groupRows.forEach(row => $(row).insertBefore(anchor));
+              } else {
+                groupRows.forEach(row => destinationList.append(row));
+              }
+            }
+            const parentRow = ui.item.parent().parent();
+            const parentId = parentRow.attr("data-scene-id") || parentRow.attr("data-id");
+            const positionChanged = ui.item.data("avtt-original-parent-id") !== parentId
+              || ui.item.data("avtt-original-index") !== ui.item.index();
+            ui.item.removeData("avtt-original-parent-id").removeData("avtt-original-index").removeData("avtt-sort-group-rows");
+            if (positionChanged || groupRows.length > 1) {
+              persist_custom_scene_order().catch(showError);
+            }
+          }
+        });
+        break;
+      }
 
       scenesPanel.body.find(".sidebar-list-item-row").draggable({
         container: scenesPanel.body,
