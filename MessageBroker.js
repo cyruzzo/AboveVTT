@@ -1242,6 +1242,8 @@ class MessageBroker {
 			let hasSameMapDimensions = false;
 			let sameDimensionMapUrl = "";
 			let sameDimensionMapIsVideo = false;
+			let preResolvedMapUrl = "";
+			let preResolvedMapSource = "";
 			if(isCurrentScene && isSameScaleSettings && !forceRefresh && !isSameScaleAndMaps){
 				const data = msg.data;
 				const useDmMap = window.DM && data.dm_map_usable == "1" && data.dm_map;
@@ -1278,6 +1280,8 @@ class MessageBroker {
 							} else{
 								newMapUrl = await getGoogleDriveAPILink(newMapUrl);
 							}
+							preResolvedMapUrl = newMapUrl;
+							preResolvedMapSource = newMap;
 							const newMapDimensions = await new Promise(resolve => {
 								const image = new Image();
 								image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
@@ -1353,7 +1357,7 @@ class MessageBroker {
 					delete window.LOADING;
 					window.MB.loadNextScene();
 					remove_loading_overlay();
-				}, false);
+				}, false, !sameDimensionMapIsVideo);
 			}
 			else{
 				window.DRAWINGS = [];
@@ -1431,6 +1435,10 @@ class MessageBroker {
 				else{
 					await build_import_loading_indicator(`Loading ${window.DM ? data.title : 'Scene'}`);		
 				}
+				const mapUrlWasPreResolved = !!preResolvedMapUrl && data.UVTTFile != 1 &&
+					loadMap === preResolvedMapSource;
+				if(mapUrlWasPreResolved)
+					loadMap = preResolvedMapUrl;
 				$('.import-loading-indicator .percentageLoaded').css('width', `0%`);
 				if(msg.data.id == window.CURRENT_SCENE_DATA.id){ // incase another map was loaded before we get uvtt data back
 					if (data.fog_of_war == 1) {
@@ -1678,7 +1686,7 @@ class MessageBroker {
 
 						console.groupEnd()	
 						window.MB.loadNextScene();	
-					});
+					}, true, mapUrlWasPreResolved);
 				}
 			}
 		}
