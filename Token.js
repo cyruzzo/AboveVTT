@@ -3480,11 +3480,16 @@ class Token {
 					drag: function(event, ui) {
 						try {
 							event.stopPropagation();															
+							// The token can be removed from the current scene (e.g. a scene switch or a remote delete) while a drag is still in progress.
+							const draggedToken = window.TOKEN_OBJECTS?.[this.dataset?.id] ?? window.TOKEN_OBJECTS?.[self.options.id];
+							if (draggedToken == undefined) {
+								return;
+							}
 							let zoom = parseFloat(window.ZOOM);
 
 							let tokenX = (ui.position.left - ((zoom - parseFloat(window.orig_zoom)) * parseFloat(self.sizeWidth()) / 2)) / zoom;
 							let tokenY = (ui.position.top - ((zoom - parseFloat(window.orig_zoom)) * parseFloat(self.sizeHeight()) / 2)) / zoom;
-							let tinyToken = (Math.round(parseFloat(window.TOKEN_OBJECTS[this.dataset.id].options.gridSquares) * 2) / 2 < 1) || window.TOKEN_OBJECTS[this.dataset.id].isAoe();
+							let tinyToken = (Math.round(parseFloat(draggedToken.options.gridSquares) * 2) / 2 < 1) || draggedToken.isAoe();
 
 							if (should_snap_to_grid() && (window.CURRENT_SCENE_DATA.gridType == '2' || window.CURRENT_SCENE_DATA.gridType == '3')) {
 								tokenX = tokenX + self.sizeWidth() / 2;
