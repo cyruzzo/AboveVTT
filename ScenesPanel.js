@@ -1975,7 +1975,7 @@ function init_scenes_panel() {
 				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
 					<text x="2" y="13" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">A</text>
 					<text x="2" y="27" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">Z</text>
-					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="3"/>
 				</svg>`
 			},
 			za: {
@@ -1983,14 +1983,14 @@ function init_scenes_panel() {
 				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
 					<text x="2" y="13" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">Z</text>
 					<text x="2" y="27" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">A</text>
-					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+					<path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="3"/>
 				</svg>`
 			},
 			custom: {
 				title: "Scene sort: Custom",
 				icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
-					<path d="M8 5v22m-5-5 5 5 5-5M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
-					<path d="M18 7h11M18 14h7M18 21h11M18 28h7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
+					<path d="M8 5v22m-5-5 5 5 5-5M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="3"/>
+					<path d="M18 7h11M18 14h7M18 21h11M18 28h7" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-width="3"/>
 				</svg>`
 			}
 		}[window.SCENE_SORT_MODE];
