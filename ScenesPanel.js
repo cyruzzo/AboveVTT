@@ -1294,7 +1294,7 @@ function edit_scene_dialog(scene_id) {
 		`<input id="grid_line_width" name="grid_line_width" style="display:inline-block; position:relative; top:2px; margin:0px; height:12px;"
 		type="range" min="0.5" max="10" step="0.5" value="${scene["grid_line_width"] || 0.5}">`)
 	const gridStrokeLabel =$(`<label for='grid_line_width'>Grid Line Width</label>`);
-	const gridStrokeNumberInput = $(`<input type='number' class='styled-number-input' name='gridStrokeNumberInput' max='10' min='0.5' value='${scene["grid_line_width"] || 0.5}'/>`);
+	const gridStrokeNumberInput = $(`<input type='number' class='styled-number-input' name='gridStrokeNumberInput' max='10' min='0.5' step='0.5' value='${scene["grid_line_width"] || 0.5}'/>`);
 	gridStroke.on("change input", function(){
 		gridStrokeNumberInput.val($(this).val());
 		handle_form_grid_on_change();

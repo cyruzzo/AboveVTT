@@ -479,9 +479,9 @@ function remove_loading_overlay() {
  * @param {Number} height of the map
  * @param {Function} callback trigged after map is loaded
  */
-async function load_scenemap(url, is_video = false, width = null, height = null, UVTTFile = false, callback = null) {
+async function load_scenemap(url, is_video = false, width = null, height = null, UVTTFile = false, callback = null, showMapLoading = true, urlAlreadyResolved = false) {
 	clearInterval(window.YTINTERVAL);
-	$("#scene_map_container").toggleClass('map-loading', true);
+	$("#scene_map_container").toggleClass('map-loading', showMapLoading);
 
 	$("[id='scene_map']").remove();
 
@@ -542,15 +542,15 @@ async function load_scenemap(url, is_video = false, width = null, height = null,
 		$("#scene_map_container").toggleClass('video', false);
 
 		let newmap;
-		if(url.startsWith('above-bucket-not-a-url')){
-			url = await getAvttStorageUrl(url, true);
-			newmap = $(`<img id='scene_map' src='${url}' style='position:absolute;top:0;left:0;z-index:10'>`);
-
+		if(!urlAlreadyResolved){
+			if(url.startsWith('above-bucket-not-a-url')){
+				url = await getAvttStorageUrl(url, true);
+			}
+			else{
+				url = await getGoogleDriveAPILink(url)
+			}
 		}
-		else{
-			url = await getGoogleDriveAPILink(url)
-			newmap = $(`<img id='scene_map' src='${url}' style='position:absolute;top:0;left:0;z-index:10'>`);
-		}
+		newmap = $(`<img id='scene_map' src='${url}' style='position:absolute;top:0;left:0;z-index:10'>`);
 		
 
 		if(UVTTFile && width != null){			
