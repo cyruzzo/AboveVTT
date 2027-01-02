@@ -4682,18 +4682,32 @@ async function enable_draggable_change_folder(listItemType, showLoadingIndicator
             ui.item.data("avtt-sort-group-rows", selectedSceneRows);
           },
           receive: function (event, ui) {
-            const destinationParentId = $(this).parent().attr("data-scene-id") || $(this).parent().attr("data-id");
+            const destinationParent = $(this).parent();
+            const destinationParentId = destinationParent.attr("data-scene-id") || destinationParent.attr("data-id");
             const groupRows = ui.item.data("avtt-sort-group-rows") || [ui.item[0]];
             const invalidFolderDrop = groupRows.some(row => {
               const item = find_sidebar_list_item($(row));
-              return item?.isTypeSceneFolder() && is_scene_folder_descendant(item.id, destinationParentId);
+              return item?.isTypeSceneFolder()
+                && (
+                  is_scene_folder_descendant(item.id, destinationParentId)
+                  || destinationParent[0] === row
+                  || $.contains(row, destinationParent[0])
+                );
             });
             if (invalidFolderDrop) {
+              ui.item.data("avtt-sort-invalid", true);
               $(this).sortable("cancel");
+              showError(new Error("A scene folder cannot be moved into itself or one of its subfolders."));
             }
           },
           stop: function (event, ui) {
             const groupRows = ui.item.data("avtt-sort-group-rows") || [ui.item[0]];
+            const invalidFolderDrop = ui.item.data("avtt-sort-invalid");
+            if (invalidFolderDrop) {
+              ui.item.removeData("avtt-original-parent-id").removeData("avtt-original-index")
+                .removeData("avtt-sort-group-rows").removeData("avtt-sort-invalid");
+              return;
+            }
             if (groupRows.length > 1) {
               const destinationList = ui.item.parent();
               const groupRowSet = new Set(groupRows);
@@ -4713,7 +4727,8 @@ async function enable_draggable_change_folder(listItemType, showLoadingIndicator
             const parentId = parentRow.attr("data-scene-id") || parentRow.attr("data-id");
             const positionChanged = ui.item.data("avtt-original-parent-id") !== parentId
               || ui.item.data("avtt-original-index") !== ui.item.index();
-            ui.item.removeData("avtt-original-parent-id").removeData("avtt-original-index").removeData("avtt-sort-group-rows");
+            ui.item.removeData("avtt-original-parent-id").removeData("avtt-original-index")
+              .removeData("avtt-sort-group-rows").removeData("avtt-sort-invalid");
             if (positionChanged || groupRows.length > 1) {
               persist_custom_scene_order().catch(showError);
             }

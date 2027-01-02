@@ -2036,7 +2036,7 @@ function init_scenes_panel() {
 					}
 				}
 			} else if (window.SCENE_SORT_MODE === "custom") {
-				scenesPanel.display_sidebar_loading_indicator("Loading scene sort mode");
+				scenesPanel.display_sidebar_loading_indicator("Loading reorder scenes");
 				try {
 					await wait_for_sidebar_paint();
 					const searchInput = scenesPanel.header.find("input[name='scene-search']");
