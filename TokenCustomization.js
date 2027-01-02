@@ -1,6 +1,8 @@
 
 class ItemType {
     static Folder = "folder";
+    static TokenSort = "tokenSort";
+    static TokenSortOrder = "tokenSortOrder";
     static MyToken = "myToken";
     static PC = "pc";
     static Monster = "monster";
@@ -257,7 +259,7 @@ class TokenCustomization {
     tokenOptions;
 
     /** Used internally during TokenCustomization construction to ensure data integrety */
-    static validTypes = [ItemType.PC, ItemType.Monster, ItemType.Open5e, ItemType.MyToken, ItemType.BuiltinToken, ItemType.DDBToken, ItemType.Folder, ItemType.Aoe];
+    static validTypes = [ItemType.PC, ItemType.Monster, ItemType.Open5e, ItemType.MyToken, ItemType.BuiltinToken, ItemType.DDBToken, ItemType.Folder, ItemType.Aoe, ItemType.TokenSortOrder];
 
     /**
      * @param playerSheet {string} the id of the DDB character
@@ -309,6 +311,10 @@ class TokenCustomization {
      */
     static Folder(id, parentId, rootId, tokenOptions) {
         return new TokenCustomization(id, ItemType.Folder, parentId, rootId, tokenOptions);
+    }
+
+    static TokenSortOrder(tokenOptions) {
+        return new TokenCustomization("avttTokenSortOrder", ItemType.TokenSortOrder, "_", RootFolder.Root.id, tokenOptions);
     }
 
     /**
@@ -600,6 +606,9 @@ class TokenCustomization {
 
     // this does not change tokenOptions.name or tokenOptions.alternativeImages. Everything else will be removed.
     clearTokenOptions() {
+        if (this.tokenType === ItemType.TokenSortOrder) {
+            return;
+        }
         let clearedOptions = {};
         if (this.tokenOptions.name !== undefined) {
             clearedOptions.name = this.tokenOptions.name;

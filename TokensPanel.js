@@ -10,7 +10,256 @@ open5e_monsters = [];
 open5e_next = '';
 cached_open5e_items = {};
 
+const AVTT_TOKEN_SORT_ORDER_ID = "avttTokenSortOrder";
+const AVTT_TOKEN_SORT_MODE_STORAGE_KEY = "AVTT_TOKEN_SORT_MODE";
 
+function get_token_sort_order_customization() {
+    return window.TOKEN_CUSTOMIZATIONS?.find(customization =>
+        customization.tokenType === ItemType.TokenSortOrder
+        && customization.id === AVTT_TOKEN_SORT_ORDER_ID
+    );
+}
+
+function get_token_sort_order_data() {
+    return get_token_sort_order_customization()?.tokenOptions || {};
+}
+
+function compare_token_sort_order(lhs, rhs, order) {
+    if (!Array.isArray(order)) {
+        return 0;
+    }
+    const lhsIndex = order.indexOf(lhs.id);
+    const rhsIndex = order.indexOf(rhs.id);
+    if (lhsIndex >= 0 && rhsIndex >= 0 && lhsIndex !== rhsIndex) {
+        return lhsIndex - rhsIndex;
+    }
+    if ((lhsIndex >= 0) !== (rhsIndex >= 0)) {
+        return lhsIndex >= 0 ? -1 : 1;
+    }
+    return 0;
+}
+
+function compare_token_custom_order(lhs, rhs, sortOrder = get_token_sort_order_data()) {
+    if (lhs.parentId === rhs.parentId) {
+        const parentOrder = sortOrder.folderOrder?.[lhs.parentId];
+        const orderResult = compare_token_sort_order(lhs, rhs, parentOrder);
+        if (orderResult !== 0) {
+            return orderResult;
+        }
+    }
+    return SidebarListItem.sortComparator(lhs, rhs);
+}
+
+function update_token_sort_button() {
+    const isCustom = window.TOKEN_SORT_MODE === "custom";
+    const details = isCustom
+        ? {
+            title: "Token sort: Custom",
+            icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
+                <path d="M8 5v22m-5-5 5 5 5-5M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="3"/>
+                <path d="M18 7h11M18 14h7M18 21h11M18 28h7" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-width="3"/>
+            </svg>`
+        }
+        : {
+            title: "Token sort: A-Z",
+            icon: `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 32 32" style="width:24px;height:24px;display:block;margin:auto;fill:currentColor">
+                <text x="2" y="13" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">A</text>
+                <text x="2" y="27" fill="currentColor" font-family="Arial, sans-serif" font-size="16" font-weight="700">Z</text>
+                <path d="M23 4v20m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="3"/>
+            </svg>`
+        };
+    tokensPanel.header.find(".token-sort-button")
+        .attr("title", details.title)
+        .attr("aria-label", details.title)
+        .html(details.icon);
+}
+
+function ensure_token_sort_header_controls() {
+    if (tokensPanel.header.find(".expand-collapse-wrapper").length === 0) {
+        add_expand_collapse_buttons_to_header(tokensPanel, true);
+    }
+    const buttonWrapper = tokensPanel.header.find(".expand-collapse-wrapper").first();
+    let sortButton = buttonWrapper.find(".token-sort-button");
+    if (sortButton.length === 0) {
+        sortButton = $(`<button class="token-row-button token-sort-button" style="padding:0"></button>`);
+        sortButton.on("click", async function() {
+            const wasTokenSortActive = window.reorderState === ItemType.TokenSort;
+            if ([ItemType.TokenSort, ItemType.MyToken, ItemType.PC].includes(window.reorderState)) {
+                await disable_draggable_change_folder();
+            }
+            if (wasTokenSortActive) {
+                tokensPanel.display_sidebar_loading_indicator("Updating token sort mode");
+                await wait_for_sidebar_paint();
+            }
+            try {
+                window.TOKEN_SORT_MODE = window.TOKEN_SORT_MODE === "custom" ? "default" : "custom";
+                localStorage.setItem(AVTT_TOKEN_SORT_MODE_STORAGE_KEY, window.TOKEN_SORT_MODE);
+                update_token_sort_button();
+                redraw_token_list(tokensPanel.header.find("input[name='token-search']").val() || "");
+            } finally {
+                if (wasTokenSortActive) {
+                    tokensPanel.remove_sidebar_loading_indicator();
+                }
+            }
+        });
+        buttonWrapper.prepend(sortButton);
+    }
+
+    let reorderButton = buttonWrapper.find(".reorder-button");
+    if (reorderButton.length === 0) {
+        reorderButton = $(`<button class="token-row-button reorder-button" title="Reorder Tokens"><span class="material-icons">reorder</span></button>`);
+        reorderButton.on("click", async function() {
+            try {
+                if (window.reorderState === ItemType.TokenSort) {
+                    await disable_draggable_change_folder();
+                } else {
+                    await enable_draggable_change_folder(ItemType.TokenSort);
+                }
+            } catch (error) {
+                showError(error);
+            }
+        });
+    }
+    buttonWrapper.append(reorderButton);
+    reorderButton.toggleClass("active", window.reorderState === ItemType.TokenSort);
+    update_token_sort_button();
+}
+
+function persist_custom_token_sort_order() {
+    const rootList = tokensPanel.body.children(".custom-token-list").first();
+    if (rootList.length === 0 || !Array.isArray(window.TOKEN_CUSTOMIZATIONS)) {
+        return Promise.reject(new Error("Could not save token sort order because the token list is unavailable."));
+    }
+
+    const rootOrder = [];
+    rootList.children(".sidebar-list-item-row").each(function() {
+        rootOrder.push(this.id);
+    });
+
+    const folderOrder = {};
+    let parentChanged = false;
+    [RootFolder.Players.id, RootFolder.MyTokens.id].forEach(rootId => {
+        const rootFolder = rootList.children(`#${rootId}`);
+        rootFolder.find(".folder-item-list").each(function() {
+            const folderList = $(this);
+            const parentId = folderList.parent().attr("id");
+            const itemIds = [];
+            folderList.children(".sidebar-list-item-row").each(function() {
+                const item = find_sidebar_list_item($(this));
+                if (!item) {
+                    console.error("Could not identify token list item while saving custom order", this);
+                    return;
+                }
+                itemIds.push(item.id);
+
+                let customization = find_token_customization(item.type, item.id);
+                if (!customization && item.isTypePC()) {
+                    customization = TokenCustomization.PC(item.id, {});
+                    window.TOKEN_CUSTOMIZATIONS.push(customization);
+                }
+                if (!customization) {
+                    console.error("Could not find token customization while saving custom order", item);
+                    return;
+                }
+                if (customization.parentId !== parentId || customization.rootId !== rootId) {
+                    customization.parentId = parentId;
+                    customization.rootId = rootId;
+                    parentChanged = true;
+                }
+                item.parentId = parentId;
+            });
+            folderOrder[parentId] = itemIds;
+        });
+    });
+
+    const previousOrder = get_token_sort_order_customization()?.tokenOptions;
+    if (
+        !parentChanged
+        && previousOrder
+        && JSON.stringify(previousOrder.rootOrder || []) === JSON.stringify(rootOrder)
+        && JSON.stringify(previousOrder.folderOrder || {}) === JSON.stringify(folderOrder)
+    ) {
+        return Promise.resolve();
+    }
+
+    let orderCustomization = get_token_sort_order_customization();
+    if (!orderCustomization) {
+        orderCustomization = TokenCustomization.TokenSortOrder({});
+        window.TOKEN_CUSTOMIZATIONS.push(orderCustomization);
+    }
+    orderCustomization.tokenOptions = {
+        ...orderCustomization.tokenOptions,
+        rootOrder,
+        folderOrder
+    };
+
+    return new Promise((resolve, reject) => {
+        persist_all_token_customizations(window.TOKEN_CUSTOMIZATIONS, (success, errorType) => {
+            if (success) {
+                resolve();
+            } else {
+                reject(new Error(`Failed to save custom token sort order (${errorType || "unknown error"}).`));
+            }
+        });
+    });
+}
+
+function persist_pending_token_sort_changes() {
+    const hasPendingFolderMoves = !!window.PENDING_TOKEN_FOLDER_MOVES;
+    const hasPendingRootOrder = !!window.PENDING_TOKEN_ROOT_ORDER;
+    if (!hasPendingFolderMoves && !hasPendingRootOrder) {
+        return Promise.resolve();
+    }
+    if (!Array.isArray(window.TOKEN_CUSTOMIZATIONS)) {
+        return Promise.reject(new Error("Could not save token sorting changes because token customizations are unavailable."));
+    }
+
+    if (hasPendingRootOrder) {
+        const rootList = tokensPanel.body.children(".custom-token-list").first();
+        if (rootList.length === 0) {
+            return Promise.reject(new Error("Could not save root folder order because the token list is unavailable."));
+        }
+        const rootOrder = rootList.children(".sidebar-list-item-row").map(function() {
+            return this.id;
+        }).get();
+        const existingOrderCustomization = get_token_sort_order_customization();
+        const defaultRootOrder = tokens_rootfolders.map(item => item.id);
+        const previousRootOrder = window.PENDING_TOKEN_ROOT_ORDER_BASELINE
+            || existingOrderCustomization?.tokenOptions?.rootOrder
+            || defaultRootOrder;
+        const rootOrderChanged = JSON.stringify(previousRootOrder) !== JSON.stringify(rootOrder);
+        if (rootOrderChanged) {
+            const orderCustomization = existingOrderCustomization || TokenCustomization.TokenSortOrder({});
+            if (!existingOrderCustomization) {
+                window.TOKEN_CUSTOMIZATIONS.push(orderCustomization);
+            }
+            orderCustomization.tokenOptions = {
+                ...orderCustomization.tokenOptions,
+                rootOrder
+            };
+        } else {
+            window.PENDING_TOKEN_ROOT_ORDER = false;
+            window.PENDING_TOKEN_ROOT_ORDER_BASELINE = undefined;
+        }
+    }
+
+    const hasChangesToSave = hasPendingFolderMoves || !!window.PENDING_TOKEN_ROOT_ORDER;
+    if (!hasChangesToSave) {
+        return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+        persist_all_token_customizations(window.TOKEN_CUSTOMIZATIONS, (success, errorType) => {
+            if (success) {
+                window.PENDING_TOKEN_FOLDER_MOVES = false;
+                window.PENDING_TOKEN_ROOT_ORDER = false;
+                window.PENDING_TOKEN_ROOT_ORDER_BASELINE = undefined;
+                resolve();
+            } else {
+                reject(new Error(`Failed to save token sorting changes (${errorType || "unknown error"}).`));
+            }
+        });
+    });
+}
 
 function avttTokensGetThumbnailPrefix() {
     if (typeof avttGetThumbnailPrefix === "function") {
@@ -414,8 +663,9 @@ function rebuild_token_items_list() {
         console.error("rebuild_token_items_list caught an unexpected error", error);
     }
 
-    if(window.reorderState == ItemType.PC || window.reorderState == ItemType.MyToken)
-       enable_draggable_change_folder(window.reorderState)
+    if (window.reorderState === ItemType.PC || window.reorderState === ItemType.MyToken || window.reorderState === ItemType.TokenSort) {
+        enable_draggable_change_folder(window.reorderState).catch(showError);
+    }
 }
 
 /**
@@ -579,6 +829,8 @@ function inject_open5e_monster_list_items(listItems = open5e_monsters) {
 /** Called on startup. It reads from localStorage, and initializes all the things needed for the TokensPanel to function properly */
 function init_tokens_panel() {
     console.log("init_tokens_panel");
+    const savedTokenSortMode = localStorage.getItem(AVTT_TOKEN_SORT_MODE_STORAGE_KEY);
+    window.TOKEN_SORT_MODE = savedTokenSortMode === "custom" ? "custom" : "default";
 
     tokens_rootfolders = [
         SidebarListItem.Folder(RootFolder.Players.id, RootFolder.Root.path, RootFolder.Players.name, false, path_to_html_id(RootFolder.Root.path), ItemType.PC),
@@ -620,6 +872,7 @@ function init_tokens_panel() {
     // TODO: remove this warning once tokens are saved in the cloud
     tokensPanel.updateHeader("Tokens");
     add_expand_collapse_buttons_to_header(tokensPanel, true);
+    ensure_token_sort_header_controls();
 
     let searchInput = $(`<input name="token-search" type="search" style="width:93%;margin:2%" placeholder="search tokens">`);
     searchInput.off("input").on("input", mydebounce(() => {
@@ -674,17 +927,33 @@ function redraw_token_list(searchTerm, enableDraggable = true, leaveEmpty=false)
     if (searchTerm !== undefined && typeof searchTerm === "string") {
         nameFilter = searchTerm.toLowerCase();
     }
+    const tokenSortOrder = get_token_sort_order_data();
 
     // first let's add our root folders
-    for (let i = 0; i < tokens_rootfolders.length; i++) {
-        let row = build_sidebar_list_row(tokens_rootfolders[i]);
+    let rootFolders = tokens_rootfolders.slice();
+    const rootOrder = tokenSortOrder.rootOrder;
+    rootFolders.sort((lhs, rhs) =>
+        compare_token_sort_order(lhs, rhs, rootOrder)
+        || tokens_rootfolders.indexOf(lhs) - tokens_rootfolders.indexOf(rhs)
+    );
+    for (let i = 0; i < rootFolders.length; i++) {
+        let row = build_sidebar_list_row(rootFolders[i]);
         list.append(row);
     }
 
     // now let's add all other folders without filtering by searchTerm because we need the folder to exist in order to add items into it
     window.tokenListItems
         .filter(item => item.isTypeFolder())
-        .sort(SidebarListItem.folderDepthComparator)
+        .sort((lhs, rhs) => {
+            if (window.TOKEN_SORT_MODE === "custom") {
+                const depthDifference = lhs.folderDepth() - rhs.folderDepth();
+                if (depthDifference !== 0) {
+                    return depthDifference;
+                }
+                return compare_token_custom_order(lhs, rhs, tokenSortOrder);
+            }
+            return SidebarListItem.folderDepthComparator(lhs, rhs);
+        })
         .forEach(item => {
             let row = build_sidebar_list_row(item);
 
@@ -718,7 +987,9 @@ function redraw_token_list(searchTerm, enableDraggable = true, leaveEmpty=false)
             !item.isTypeFolder() // we already added all folders so don't include them in this loop
             && item.nameOrContainingFolderMatches(nameFilter)
         )
-        .sort(SidebarListItem.sortComparator)
+        .sort(window.TOKEN_SORT_MODE === "custom"
+            ? (lhs, rhs) => compare_token_custom_order(lhs, rhs, tokenSortOrder)
+            : SidebarListItem.sortComparator)
         .forEach(item => {
             let row = build_sidebar_list_row(item);
             if (enableDraggable === true && !item.isTypeEncounter()) {

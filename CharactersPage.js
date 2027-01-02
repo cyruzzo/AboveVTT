@@ -2010,7 +2010,7 @@ function observe_character_sheet_changes(documentToObserve) {
           mutation.removedNodes.forEach(function(removed_node) {
             if($(removed_node).hasClass("ct-game-log-pane") || $(removed_node).is("[class*='styles_gameLogPane']")) {
               setTimeout(function() {
-                change_sidbar_tab($("#switch_gamelog"), true);
+                change_sidbar_tab($("#switch_gamelog"), true).catch(showError);
                 // deselect the gamelog tab since we're not technically showing the gamelog
                 deselect_all_sidebar_tabs();
                 $("#switch_gamelog svg").attr("class", "gamelog-button__icon");

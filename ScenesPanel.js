@@ -2021,32 +2021,43 @@ function init_scenes_panel() {
 
 	let reorderButton = $(`<button class="token-row-button reorder-button" title="Reorder Scenes"><span class="material-icons">reorder</span></button>`);
 	let customReorderSearchTerm = "";
-	reorderButton.on("click", function (clickEvent) {
-		if ($(clickEvent.currentTarget).hasClass("active")) {
-			disable_draggable_change_folder();
-			save_pending_custom_scene_order()
-				.catch(showError)
-				.then(() => {
-					if (window.SCENE_SORT_MODE === "custom") {
+	reorderButton.on("click", async function (clickEvent) {
+		try {
+			if ($(clickEvent.currentTarget).hasClass("active")) {
+				await disable_draggable_change_folder();
+				if (window.SCENE_SORT_MODE === "custom") {
+					scenesPanel.display_sidebar_loading_indicator("Updating scene sort mode");
+					try {
+						await wait_for_sidebar_paint();
 						scenesPanel.header.find("input[name='scene-search']").val(customReorderSearchTerm);
-						redraw_scene_list(customReorderSearchTerm).catch(showError);
+						await redraw_scene_list(customReorderSearchTerm);
+					} finally {
+						scenesPanel.remove_sidebar_loading_indicator();
 					}
-				});
-		} else if (window.SCENE_SORT_MODE === "custom") {
-			const searchInput = scenesPanel.header.find("input[name='scene-search']");
-			customReorderSearchTerm = searchInput.val() || "";
-			searchInput.val("");
-			const favoriteFilter = window.FAVORITE_SCENE_FILTER;
-			window.FAVORITE_SCENE_FILTER = 0;
-			redraw_scene_list("").then(() => {
-				window.FAVORITE_SCENE_FILTER = favoriteFilter;
-				enable_draggable_change_folder(ItemType.Scene).catch(showError);
-			}).catch(error => {
-				window.FAVORITE_SCENE_FILTER = favoriteFilter;
-				showError(error);
-			});
-		} else {
-			enable_draggable_change_folder(ItemType.Scene).catch(showError);
+				}
+			} else if (window.SCENE_SORT_MODE === "custom") {
+				scenesPanel.display_sidebar_loading_indicator("Loading reorder scenes");
+				try {
+					await wait_for_sidebar_paint();
+					const searchInput = scenesPanel.header.find("input[name='scene-search']");
+					customReorderSearchTerm = searchInput.val() || "";
+					searchInput.val("");
+					const favoriteFilter = window.FAVORITE_SCENE_FILTER;
+					window.FAVORITE_SCENE_FILTER = 0;
+					try {
+						await redraw_scene_list("");
+					} finally {
+						window.FAVORITE_SCENE_FILTER = favoriteFilter;
+					}
+					await enable_draggable_change_folder(ItemType.Scene);
+				} finally {
+					scenesPanel.remove_sidebar_loading_indicator();
+				}
+			} else {
+				await enable_draggable_change_folder(ItemType.Scene);
+			}
+		} catch (error) {
+			showError(error);
 		}
 	});
 
@@ -2434,7 +2445,7 @@ async function redraw_scene_list(searchTerm) {
 
 	}
 	if($('.scenes-panel-add-buttons-wrapper button.reorder-button.active').length>0)
-       enable_draggable_change_folder(ItemType.Scene)
+       enable_draggable_change_folder(ItemType.Scene, false)
 
 	if (window.SCENE_SORT_MODE === "custom" && window.reorderState === ItemType.Scene) {
 		scenesPanel.body.find(".sidebar-list-item-row").css("display", "");

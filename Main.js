@@ -702,7 +702,7 @@ function select_next_tab() {
 	}
 	const nextTab = currentlySelected.next();
 	if (nextTab.length === 1) {
-		change_sidbar_tab(nextTab);
+		change_sidbar_tab(nextTab).catch(showError);
 	}
 }
 function select_prev_tab() {
@@ -712,7 +712,7 @@ function select_prev_tab() {
 	}
 	const previousTab = currentlySelected.prev();
 	if (previousTab.length === 1) {
-		change_sidbar_tab(previousTab);
+		change_sidbar_tab(previousTab).catch(showError);
 	}
 }
 
@@ -721,14 +721,14 @@ function select_prev_tab() {
  * @param {event} e click event
  */
 function switch_control(e) {
-	change_sidbar_tab($(e.currentTarget));
+	change_sidbar_tab($(e.currentTarget)).catch(showError);
 }
 
 /**
  * Removes 'active' classes from active sidebar tab
  */
 function deselect_all_sidebar_tabs() {
-	$(".selected-tab .sidebar-tab-image").removeClass("ct-primary-box__tab--extras ddbc-tab-list__nav-item ddbc-tab-list__nav-item--is-active");
+	$(".sidebar-tab-image").removeClass("ct-primary-box__tab--extras ddbc-tab-list__nav-item ddbc-tab-list__nav-item--is-active");
 	$(".selected-tab").removeClass("selected-tab");
 }
 
@@ -737,7 +737,8 @@ function deselect_all_sidebar_tabs() {
  * @param {DOMObject} clickedTab selected DOM object.
  * @param {Boolean} isCharacterSheetInfo switch back to gamelog if false
  */
-function change_sidbar_tab(clickedTab, isCharacterSheetInfo = false) {
+async function change_sidbar_tab(clickedTab, isCharacterSheetInfo = false) {
+	await disable_draggable_change_folder();
 
 	deselect_all_sidebar_tabs();
 	clickedTab.addClass("selected-tab").removeClass("notification");
@@ -745,8 +746,6 @@ function change_sidbar_tab(clickedTab, isCharacterSheetInfo = false) {
 
 	close_sidebar_modal();
 	$(clickedTab.attr("data-target")).addClass('selected-tab');
-
-	disable_draggable_change_folder();
 
 	// switch back to gamelog if they change tabs
 	if (!isCharacterSheetInfo) {
