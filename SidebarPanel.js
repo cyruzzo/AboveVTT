@@ -4301,7 +4301,7 @@ async function save_pending_custom_scene_order() {
 
 /**
  * allows you to drag items from one folder to another
- * @param listItemType {string} ItemType.MyTokens || ItemType.Scene
+ * @param listItemType {string} ItemType.TokenSort || ItemType.Scene
  */
 async function enable_draggable_change_folder(listItemType, showLoadingIndicator = true) {
 
