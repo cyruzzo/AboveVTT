@@ -5883,6 +5883,10 @@ div#initialPosition_row input[type=number] {
     content: "This folder is empty";
     color: #738694;
 }
+#scenes-panel .folder-item-list:empty,
+#tokens-panel .folder-item-list:empty {
+    min-height: 48px;
+}
 .encounter.collapsed .folder-item-list,
 .folder.collapsed .folder-item-list {
     display: none;
